@@ -11,6 +11,7 @@ from vw.mysql.clauses import GroupBy as GroupBy
 from vw.mysql.clauses import Having as Having
 from vw.mysql.clauses import InnerJoin as InnerJoin
 from vw.mysql.clauses import Intersect as Intersect
+from vw.mysql.clauses import Into as Into
 from vw.mysql.clauses import Join as Join
 from vw.mysql.clauses import LeftJoin as LeftJoin
 from vw.mysql.clauses import Limit as Limit
@@ -26,6 +27,7 @@ from vw.mysql.clauses import Select as Select
 from vw.mysql.clauses import Union as Union
 from vw.mysql.clauses import UnionAll as UnionAll
 from vw.mysql.clauses import Using as Using
+from vw.mysql.clauses import Values as Values
 from vw.mysql.clauses import Where as Where
 from vw.mysql.clauses import With as With
 from vw.mysql.core import SQL as SQL
@@ -55,4 +57,5 @@ from vw.mysql.expressions import Not as Not
 from vw.mysql.expressions import Or as Or
 from vw.mysql.expressions import Raw as Raw
 from vw.mysql.expressions import Subtract as Subtract
+from vw.mysql.query import Insert as Insert
 from vw.mysql.query import Query as Query

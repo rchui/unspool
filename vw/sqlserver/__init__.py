@@ -3,6 +3,7 @@
 from vw.sqlserver.clauses import As as As
 from vw.sqlserver.clauses import Asc as Asc
 from vw.sqlserver.clauses import CrossJoin as CrossJoin
+from vw.sqlserver.clauses import DefaultValues as DefaultValues
 from vw.sqlserver.clauses import Desc as Desc
 from vw.sqlserver.clauses import Distinct as Distinct
 from vw.sqlserver.clauses import Except as Except
@@ -12,6 +13,7 @@ from vw.sqlserver.clauses import GroupBy as GroupBy
 from vw.sqlserver.clauses import Having as Having
 from vw.sqlserver.clauses import InnerJoin as InnerJoin
 from vw.sqlserver.clauses import Intersect as Intersect
+from vw.sqlserver.clauses import Into as Into
 from vw.sqlserver.clauses import Join as Join
 from vw.sqlserver.clauses import LeftJoin as LeftJoin
 from vw.sqlserver.clauses import Limit as Limit
@@ -22,6 +24,7 @@ from vw.sqlserver.clauses import RightJoin as RightJoin
 from vw.sqlserver.clauses import Select as Select
 from vw.sqlserver.clauses import Union as Union
 from vw.sqlserver.clauses import UnionAll as UnionAll
+from vw.sqlserver.clauses import Values as Values
 from vw.sqlserver.clauses import Where as Where
 from vw.sqlserver.clauses import With as With
 from vw.sqlserver.core import SQL as SQL
@@ -51,4 +54,5 @@ from vw.sqlserver.expressions import Not as Not
 from vw.sqlserver.expressions import Or as Or
 from vw.sqlserver.expressions import Raw as Raw
 from vw.sqlserver.expressions import Subtract as Subtract
+from vw.sqlserver.query import Insert as Insert
 from vw.sqlserver.query import Query as Query

@@ -3,6 +3,7 @@
 from vw.sqlite.clauses import As as As
 from vw.sqlite.clauses import Asc as Asc
 from vw.sqlite.clauses import CrossJoin as CrossJoin
+from vw.sqlite.clauses import DefaultValues as DefaultValues
 from vw.sqlite.clauses import Desc as Desc
 from vw.sqlite.clauses import Distinct as Distinct
 from vw.sqlite.clauses import Except as Except
@@ -12,6 +13,7 @@ from vw.sqlite.clauses import GroupBy as GroupBy
 from vw.sqlite.clauses import Having as Having
 from vw.sqlite.clauses import InnerJoin as InnerJoin
 from vw.sqlite.clauses import Intersect as Intersect
+from vw.sqlite.clauses import Into as Into
 from vw.sqlite.clauses import Join as Join
 from vw.sqlite.clauses import LeftJoin as LeftJoin
 from vw.sqlite.clauses import Limit as Limit
@@ -28,6 +30,7 @@ from vw.sqlite.clauses import Select as Select
 from vw.sqlite.clauses import Union as Union
 from vw.sqlite.clauses import UnionAll as UnionAll
 from vw.sqlite.clauses import Using as Using
+from vw.sqlite.clauses import Values as Values
 from vw.sqlite.clauses import Where as Where
 from vw.sqlite.clauses import With as With
 from vw.sqlite.core import SQL as SQL
@@ -57,4 +60,5 @@ from vw.sqlite.expressions import Not as Not
 from vw.sqlite.expressions import Or as Or
 from vw.sqlite.expressions import Raw as Raw
 from vw.sqlite.expressions import Subtract as Subtract
+from vw.sqlite.query import Insert as Insert
 from vw.sqlite.query import Query as Query

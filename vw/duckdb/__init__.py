@@ -3,6 +3,7 @@
 from vw.duckdb.clauses import As as As
 from vw.duckdb.clauses import Asc as Asc
 from vw.duckdb.clauses import CrossJoin as CrossJoin
+from vw.duckdb.clauses import DefaultValues as DefaultValues
 from vw.duckdb.clauses import Desc as Desc
 from vw.duckdb.clauses import Distinct as Distinct
 from vw.duckdb.clauses import Except as Except
@@ -12,6 +13,7 @@ from vw.duckdb.clauses import GroupBy as GroupBy
 from vw.duckdb.clauses import Having as Having
 from vw.duckdb.clauses import InnerJoin as InnerJoin
 from vw.duckdb.clauses import Intersect as Intersect
+from vw.duckdb.clauses import Into as Into
 from vw.duckdb.clauses import Join as Join
 from vw.duckdb.clauses import LeftJoin as LeftJoin
 from vw.duckdb.clauses import Limit as Limit
@@ -28,6 +30,7 @@ from vw.duckdb.clauses import Select as Select
 from vw.duckdb.clauses import Union as Union
 from vw.duckdb.clauses import UnionAll as UnionAll
 from vw.duckdb.clauses import Using as Using
+from vw.duckdb.clauses import Values as Values
 from vw.duckdb.clauses import Where as Where
 from vw.duckdb.clauses import With as With
 from vw.duckdb.core import SQL as SQL
@@ -57,4 +60,5 @@ from vw.duckdb.expressions import Not as Not
 from vw.duckdb.expressions import Or as Or
 from vw.duckdb.expressions import Raw as Raw
 from vw.duckdb.expressions import Subtract as Subtract
+from vw.duckdb.query import Insert as Insert
 from vw.duckdb.query import Query as Query
