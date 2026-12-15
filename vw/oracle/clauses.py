@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import cast
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from vw._args import normalize_join_columns, render_count, resolve_join_condition, validate_count
 from vw.oracle.core import Column, Fragment, Param, _RenderContext, _require_fragment
+
+if TYPE_CHECKING:
+    from vw.oracle.query import Query
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,24 @@ class As(Fragment):
             raise ValueError("As cannot wrap another As fragment")
         if isinstance(
             self.expression,
-            (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, Using, On),
+            (
+                Distinct,
+                Select,
+                From,
+                Where,
+                GroupBy,
+                Having,
+                Asc,
+                Desc,
+                OrderBy,
+                Limit,
+                Offset,
+                Join,
+                With,
+                _SetOperation,
+                Using,
+                On,
+            ),
         ):
             raise ValueError("As expression must be an aliasable expression")
         _require_alias(self.alias, "As alias")
@@ -310,6 +330,128 @@ class Where(Fragment):
         return "WHERE " + self.condition._render(context)
 
 
+@dataclass(frozen=True, init=False)
+class GroupBy(Fragment):
+    expressions: tuple[Fragment, ...]
+
+    def __init__(self, *expressions: Fragment) -> None:
+        if not expressions:
+            raise ValueError("GroupBy requires at least one expression")
+        for expression in expressions:
+            _require_fragment(expression, "GroupBy expression")
+        object.__setattr__(self, "expressions", expressions)
+
+    def _render(self, context: _RenderContext) -> str:
+        return "GROUP BY " + ", ".join(expression._render(context) for expression in self.expressions)
+
+
+@dataclass(frozen=True)
+class Having(Fragment):
+    condition: Fragment
+
+    def __post_init__(self) -> None:
+        _require_fragment(self.condition, "Having condition")
+
+    def _render(self, context: _RenderContext) -> str:
+        return "HAVING " + self.condition._render(context)
+
+
+def _require_query(query: object, location: str) -> None:
+    from vw.oracle.query import Query
+
+    if not isinstance(query, Query):
+        raise TypeError(f"{location} must be a Oracle Query")
+
+
+@dataclass(frozen=True)
+class _SetOperation(Fragment):
+    __operator__: ClassVar[str]
+    query: Query
+
+    def __post_init__(self) -> None:
+        _require_query(self.query, f"{type(self).__name__} query")
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = self.query._render_in_context(context)
+        if self.query._needs_parentheses_in_set_operation():
+            rendered = f"({rendered})"
+        return f"{self.__operator__} {rendered}"
+
+
+class Union(_SetOperation):
+    __operator__: ClassVar[str] = "UNION"
+
+
+class UnionAll(_SetOperation):
+    __operator__: ClassVar[str] = "UNION ALL"
+
+
+class Intersect(_SetOperation):
+    __operator__: ClassVar[str] = "INTERSECT"
+
+
+class Except(_SetOperation):
+    __operator__: ClassVar[str] = "MINUS"
+
+
+@dataclass(frozen=True, init=False)
+class With(Fragment):
+    ctes: tuple[tuple[str, Query, tuple[str, ...]], ...]
+    recursive: bool
+
+    def __init__(self, *ctes: object, recursive: bool = False) -> None:
+        if not isinstance(recursive, bool):
+            raise TypeError("With recursive must be a bool")
+        raw_ctes = (ctes,) if len(ctes) in (2, 3) and isinstance(ctes[0], str) else ctes
+        if not raw_ctes:
+            raise ValueError("With requires at least one CTE")
+        normalized: list[tuple[str, Query, tuple[str, ...]]] = []
+        names: set[str] = set()
+        for cte in raw_ctes:
+            item = _normalize_cte(cte)
+            key = _cte_name_key(item[0])
+            if key in names:
+                raise ValueError(f"Duplicate With name: {item[0]}")
+            names.add(key)
+            normalized.append(item)
+        object.__setattr__(self, "ctes", tuple(normalized))
+        object.__setattr__(self, "recursive", recursive)
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = []
+        for name, query, columns in self.ctes:
+            prefix = _quote_alias(name)
+            if columns:
+                prefix += " (" + ", ".join(_quote_alias(column) for column in columns) + ")"
+            rendered.append(f"{prefix} AS ({query._render_in_context(context)})")
+        keyword = "WITH RECURSIVE" if self.recursive else "WITH"
+        return keyword + " " + ", ".join(rendered)
+
+
+def _cte_name_key(name: str) -> str:
+    return name.upper()
+
+
+def _normalize_cte(cte: object) -> tuple[str, Query, tuple[str, ...]]:
+    if not isinstance(cte, tuple):
+        raise TypeError("With CTE must be a (name, query) tuple")
+    if len(cte) not in (2, 3):
+        raise ValueError("With CTE must contain a name, query, and optional columns")
+    name, query = cte[0], cte[1]
+    _require_alias(name, "With name")
+    _require_query(query, "With query")
+    columns: tuple[str, ...] = ()
+    if len(cte) == 3:
+        raw_columns = cte[2]
+        if isinstance(raw_columns, (str, bytes)) or not isinstance(raw_columns, Iterable):
+            raise TypeError("With columns must be an ordered iterable of strings")
+        columns = tuple(raw_columns)
+        for column in columns:
+            _require_alias(column, "With column")
+        columns = cast(tuple[str, ...], columns)
+    return (cast(str, name), cast("Query", query), columns)
+
+
 @dataclass(frozen=True)
 class Asc(Fragment):
     expression: Fragment
@@ -337,13 +479,13 @@ class OrderBy(Fragment):
     terms: tuple[Fragment, ...]
 
     def __init__(self, *terms: Fragment) -> None:
+        if not terms:
+            raise ValueError("OrderBy requires at least one expression")
         for term in terms:
             _require_fragment(term, "OrderBy term")
         object.__setattr__(self, "terms", terms)
 
     def _render(self, context: _RenderContext) -> str:
-        if not self.terms:
-            raise ValueError("OrderBy requires at least one expression")
         return "ORDER BY " + ", ".join(term._render(context) for term in self.terms)
 
 

@@ -5,9 +5,13 @@ from vw.oracle.clauses import Asc as Asc
 from vw.oracle.clauses import CrossJoin as CrossJoin
 from vw.oracle.clauses import Desc as Desc
 from vw.oracle.clauses import Distinct as Distinct
+from vw.oracle.clauses import Except as Except
 from vw.oracle.clauses import From as From
 from vw.oracle.clauses import FullJoin as FullJoin
+from vw.oracle.clauses import GroupBy as GroupBy
+from vw.oracle.clauses import Having as Having
 from vw.oracle.clauses import InnerJoin as InnerJoin
+from vw.oracle.clauses import Intersect as Intersect
 from vw.oracle.clauses import Join as Join
 from vw.oracle.clauses import LeftJoin as LeftJoin
 from vw.oracle.clauses import Limit as Limit
@@ -21,8 +25,11 @@ from vw.oracle.clauses import On as On
 from vw.oracle.clauses import OrderBy as OrderBy
 from vw.oracle.clauses import RightJoin as RightJoin
 from vw.oracle.clauses import Select as Select
+from vw.oracle.clauses import Union as Union
+from vw.oracle.clauses import UnionAll as UnionAll
 from vw.oracle.clauses import Using as Using
 from vw.oracle.clauses import Where as Where
+from vw.oracle.clauses import With as With
 from vw.oracle.core import SQL as SQL
 from vw.oracle.core import Column as Column
 from vw.oracle.core import Expression as Expression

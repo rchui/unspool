@@ -239,6 +239,185 @@ def describe_joins() -> None:
             vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))
 
 
+def describe_group_by_and_having() -> None:
+    def it_renders_grouping_and_having_clauses_in_query_order() -> None:
+        query = vw.Query(
+            vw.Having(vw.Gt(vw.Column("total"), vw.Param("minimum", 10))),
+            vw.GroupBy(vw.Column("region"), vw.Column("status")),
+            vw.From(vw.Table("orders")),
+            vw.Select(vw.Column("region"), vw.Column("status")),
+            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
+        )
+
+        result = query.render()
+        assert result.query == (
+            'SELECT "region", "status" FROM "orders" '
+            'WHERE "active" = $active '
+            'GROUP BY "region", "status" '
+            'HAVING "total" > $minimum'
+        )
+        assert result.params == {"active": True, "minimum": 10}
+
+    def it_validates_group_by_and_having_fragments() -> None:
+        with pytest.raises(ValueError, match="at least one expression"):
+            vw.GroupBy()
+        with pytest.raises(TypeError, match="DuckDB fragment"):
+            vw.GroupBy(cast(vw.Fragment, other.Column("id")))
+        with pytest.raises(TypeError, match="DuckDB fragment"):
+            vw.Having(cast(vw.Fragment, other.Column("id")))
+        with pytest.raises(ValueError, match="at most one GroupBy"):
+            vw.Query(
+                vw.Select(vw.Column("id")),
+                vw.GroupBy(vw.Column("a")),
+                vw.GroupBy(vw.Column("b")),
+            ).render()
+        with pytest.raises(ValueError, match="at most one Having"):
+            vw.Query(
+                vw.Select(vw.Column("id")),
+                vw.Having(vw.Eq(vw.Column("a"), vw.Param("a", 1))),
+                vw.Having(vw.Eq(vw.Column("b"), vw.Param("b", 2))),
+            ).render()
+
+
+def describe_set_operations() -> None:
+    def it_renders_each_set_operation_before_ordering_and_pagination() -> None:
+        right = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("archived")))
+        for operation, keyword in (
+            (vw.Union, "UNION"),
+            (vw.UnionAll, "UNION ALL"),
+            (vw.Intersect, "INTERSECT"),
+            (vw.Except, "EXCEPT"),
+        ):
+            result = vw.Query(
+                vw.OrderBy(vw.Column("id")),
+                operation(right),
+                vw.From(vw.Table("active")),
+                vw.Select(vw.Column("id")),
+                vw.Limit(5),
+            ).render()
+            assert result.query == (
+                f'SELECT "id" FROM "active" {keyword} SELECT "id" FROM "archived" ORDER BY "id" LIMIT 5'
+            )
+            assert result.params == {}
+
+    def it_rejects_multiple_set_operation_clauses_in_one_query() -> None:
+        right = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("archived")))
+        with pytest.raises(ValueError, match="at most one set operation"):
+            vw.Query(
+                vw.Select(vw.Column("id")),
+                vw.From(vw.Table("active")),
+                vw.Union(right),
+                vw.Intersect(right),
+            ).render()
+
+    def it_parenthesizes_nested_set_operands() -> None:
+        inner = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("c")))
+        right = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("b")),
+            vw.Intersect(inner),
+        )
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("a")),
+            vw.Union(right),
+        ).render()
+
+        assert result.query == ('SELECT "id" FROM "a" UNION (SELECT "id" FROM "b" INTERSECT SELECT "id" FROM "c")')
+
+    def it_binds_parameters_and_parenthesizes_grouped_right_operands() -> None:
+        right = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
+            vw.OrderBy(vw.Column("id")),
+            vw.Limit(2),
+        )
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(vw.Gt(vw.Column("id"), vw.Param("minimum", 5))),
+            vw.Union(right),
+        ).render()
+
+        assert result.query == (
+            'SELECT "id" WHERE "id" > $minimum UNION (SELECT "id" WHERE "active" = $active ORDER BY "id" LIMIT 2)'
+        )
+        assert result.params == {"minimum": 5, "active": True}
+
+    def it_rejects_foreign_queries() -> None:
+        foreign = cast(vw.Query, other.Query(other.Select(other.Column("id"))))
+        for operation in (vw.Union, vw.UnionAll, vw.Intersect, vw.Except):
+            with pytest.raises(TypeError, match="DuckDB Query"):
+                operation(foreign)
+
+
+def describe_ctes() -> None:
+    def it_renders_ctes_with_columns_and_parameters() -> None:
+        first = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("users")),
+            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
+        )
+        second = vw.Query(vw.Select(vw.Column("user_id")), vw.From(vw.Table("orders")))
+        result = vw.Query(
+            vw.With(("active_users", first, ("user_id",)), ("orders", second)),
+            vw.Select(vw.Column("user_id")),
+            vw.From(vw.Table("active_users")),
+        ).render()
+
+        assert result.query == (
+            'WITH "active_users" ("user_id") AS '
+            '(SELECT "id" FROM "users" WHERE "active" = $active), '
+            '"orders" AS (SELECT "user_id" FROM "orders") '
+            'SELECT "user_id" FROM "active_users"'
+        )
+        assert result.params == {"active": True}
+
+    def it_supports_cte_shorthand_and_recursive() -> None:
+        base = vw.Query(vw.Select(vw.Column("id")))
+        result = vw.Query(
+            vw.With("tree", base, recursive=True),
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("tree")),
+        ).render()
+
+        assert result.query == ('WITH RECURSIVE "tree" AS (SELECT "id") SELECT "id" FROM "tree"')
+
+        column_result = vw.Query(
+            vw.With("tagged", base, ("node_id",)),
+            vw.Select(vw.Column("node_id")),
+            vw.From(vw.Table("tagged")),
+        ).render()
+        assert column_result.query == ('WITH "tagged" ("node_id") AS (SELECT "id") SELECT "node_id" FROM "tagged"')
+
+    def it_quotes_cte_columns_without_splitting_dots() -> None:
+        base = vw.Query(vw.Select(vw.Column("id")))
+        result = vw.Query(
+            vw.With(("c", base, ("a.b",))),
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("c")),
+        ).render()
+
+        assert result.query == ('WITH "c" ("a.b") AS (SELECT "id") SELECT "id" FROM "c"')
+
+    def it_validates_ctes() -> None:
+        base = vw.Query(vw.Select(vw.Column("id")))
+        foreign = cast(vw.Query, other.Query(other.Select(other.Column("id"))))
+        with pytest.raises(ValueError, match="at least one CTE"):
+            vw.With()
+        with pytest.raises(TypeError, match="tuple"):
+            vw.With(cast(object, "single"))
+        with pytest.raises(TypeError, match="DuckDB Query"):
+            vw.With(("x", foreign))
+        with pytest.raises(TypeError, match="DuckDB Query"):
+            vw.With("a", "b")
+        with pytest.raises(ValueError, match="Duplicate With name"):
+            vw.With(("x", base), ("x", base))
+        with pytest.raises(ValueError, match="must not be empty"):
+            vw.With(("", base))
+        with pytest.raises(TypeError, match="recursive"):
+            vw.With(("x", base), recursive=cast(bool, 1))
+
+
 def describe_join_using() -> None:
     def it_renders_using_columns_for_join_kinds() -> None:
         query = vw.Query(
