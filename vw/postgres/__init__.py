@@ -1,12 +1,12 @@
 """Low-level PostgreSQL SQL fragment components."""
 
+from vw.postgres.fragments import SQL as SQL
 from vw.postgres.fragments import Column as Column
 from vw.postgres.fragments import Eq as Eq
 from vw.postgres.fragments import Fragment as Fragment
 from vw.postgres.fragments import From as From
 from vw.postgres.fragments import Param as Param
 from vw.postgres.fragments import Query as Query
-from vw.postgres.fragments import SQL as SQL
 from vw.postgres.fragments import Select as Select
 from vw.postgres.fragments import Table as Table
 from vw.postgres.fragments import Where as Where

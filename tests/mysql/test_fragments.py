@@ -1,5 +1,7 @@
 """BDD coverage for the mysql SQL fragment API."""
 
+from typing import cast
+
 import pytest
 
 import vw.mysql as vw
@@ -15,7 +17,7 @@ def describe_fragments() -> None:
         )
 
         result = query.render()
-        assert result.query == 'SELECT `id`, `profile`.`name` FROM `app`.`users` WHERE `active` = %(active)s'
+        assert result.query == "SELECT `id`, `profile`.`name` FROM `app`.`users` WHERE `active` = %(active)s"
         assert result.params == {"active": True}
 
     def it_escapes_identifier_quotes() -> None:
@@ -39,18 +41,18 @@ def describe_fragments() -> None:
             query.render()
 
     def it_rejects_fragments_from_another_dialect() -> None:
-        with pytest.raises(TypeError, match="belong to the"):
-            vw.Query(other.Select(other.Column("id")))
+        with pytest.raises(TypeError, match="must be a"):
+            vw.Query(cast(vw.Fragment, other.Select(other.Column("id"))))
 
     def it_rejects_foreign_fragments_inside_composite_nodes() -> None:
         with pytest.raises(TypeError, match="MySQL fragment"):
-            vw.Select(other.Column("id"))
+            vw.Select(cast(vw.Fragment, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Eq(vw.Column("id"), other.Param("id", 1))
+            vw.Eq(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.From(other.Table("users"))
+            vw.From(cast(vw.Fragment, other.Table("users")))
         with pytest.raises(TypeError):
-            vw.Where(other.Eq(other.Column("id"), other.Param("id", 1)))
+            vw.Where(cast(vw.Fragment, other.Eq(other.Column("id"), other.Param("id", 1))))
 
     def it_rejects_invalid_parameter_names() -> None:
         query = vw.Query(vw.Select(vw.Param("bad name", 1)))
