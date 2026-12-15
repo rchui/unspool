@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vw._args import render_count, validate_count
 from vw.mysql.core import Fragment, Param, _RenderContext, _require_fragment
 
 
@@ -199,19 +200,10 @@ class Limit(Fragment):
     count: int | Param
 
     def __post_init__(self) -> None:
-        if isinstance(self.count, bool):
-            raise TypeError("Limit count must be a non-negative integer or Param")
-        if isinstance(self.count, int):
-            if self.count < 0:
-                raise ValueError("Limit count must be non-negative")
-            return
-        if not isinstance(self.count, Param):
-            raise TypeError("Limit count must be a non-negative integer or Param")
+        validate_count(self.count, name="Limit", param_type=Param)
 
     def _render(self, context: _RenderContext) -> str:
-        if isinstance(self.count, int):
-            return f"LIMIT {self.count}"
-        return "LIMIT " + self.count._render(context)
+        return f"LIMIT {render_count(self.count, context)}"
 
 
 @dataclass(frozen=True)
@@ -221,19 +213,10 @@ class Offset(Fragment):
     count: int | Param
 
     def __post_init__(self) -> None:
-        if isinstance(self.count, bool):
-            raise TypeError("Offset count must be a non-negative integer or Param")
-        if isinstance(self.count, int):
-            if self.count < 0:
-                raise ValueError("Offset count must be non-negative")
-            return
-        if not isinstance(self.count, Param):
-            raise TypeError("Offset count must be a non-negative integer or Param")
+        validate_count(self.count, name="Offset", param_type=Param)
 
     def _render(self, context: _RenderContext) -> str:
-        if isinstance(self.count, int):
-            return f"OFFSET {self.count}"
-        return "OFFSET " + self.count._render(context)
+        return f"OFFSET {render_count(self.count, context)}"
 
 
 def _require_alias(alias: object, location: str) -> None:

@@ -5,8 +5,9 @@ joining SQL strings. Components stay close to SQL syntax and render directly to
 SQL text plus bound parameters.
 
 The initial implementation provides the same small fragment API for
-PostgreSQL, MySQL, DuckDB, and Snowflake. Each module has its own component
-types, identifier quoting, and parameter syntax. For example:
+PostgreSQL, MySQL, DuckDB, Snowflake, SQLite, SQL Server, Oracle, and
+ClickHouse. Each module has its own component types, identifier quoting, and
+parameter syntax. For example:
 
 ```python
 from vw.postgres import Column, Eq, From, Param, Query, Select, Table, Where
@@ -22,9 +23,15 @@ assert sql.query == 'SELECT "id", "email" FROM "users" WHERE "active" = %(active
 assert sql.params == {"active": True}
 ```
 
-Use `vw.mysql`, `vw.duckdb`, or `vw.snowflake` in the same way. `Query` emits
-clauses in SQL order regardless of the order in which they are passed. `Param`
-values stay separate from SQL text.
+Use `vw.mysql`, `vw.duckdb`, `vw.snowflake`, `vw.sqlite`, `vw.sqlserver`,
+`vw.oracle`, or `vw.clickhouse` in the same way. `Query` emits clauses in SQL
+order regardless of the order in which they are passed. `Param` values stay
+separate from SQL text. Named-parameter dialects return a `params` dict;
+SQLite and SQL Server use `?` placeholders and return a `params` tuple in
+render order. Oracle stores unquoted identifiers in uppercase, so `vw.oracle`
+normalizes names to uppercase before quoting by default; pass
+`preserve_case=True` to `Column`, `Table`, or `As` for quoted case-sensitive
+names.
 
 See [the design](docs/design.md) for the goals, rationale, and direction of the
 library.
