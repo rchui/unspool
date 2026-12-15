@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from vw._args import (
     ADDITIVE_PRECEDENCE,
@@ -15,6 +15,8 @@ from vw._args import (
     OR_PRECEDENCE,
     RAW_PRECEDENCE,
     normalize_arguments,
+    normalize_case_branches,
+    normalize_cast_type,
     normalize_conditions,
     normalize_function_name,
     normalize_in_values,
@@ -24,6 +26,9 @@ from vw._args import (
     render_operand,
 )
 from vw.sqlite.core import Expression, _RenderContext, _require_expression
+
+if TYPE_CHECKING:
+    from vw.sqlite.query import Query
 
 
 @dataclass(frozen=True)
@@ -184,11 +189,15 @@ class In(Expression):
             fragment_type=Expression,
             require=_require_expression,
         )
+        if any(_is_query(value) for value in raw) and len(raw) != 1:
+            raise ValueError("In subquery must be the only value")
         object.__setattr__(self, "left", left)
         object.__setattr__(self, "values", cast(tuple[Expression, ...], raw))
 
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        if len(self.values) == 1 and _is_query(self.values[0]):
+            return f"{left} IN {self.values[0]._render(context)}"
         values = ", ".join(value._render(context) for value in self.values)
         return f"{left} IN ({values})"
 
@@ -416,3 +425,114 @@ class Not(Expression):
 
     def _render(self, context: _RenderContext) -> str:
         return render_not(context, self.condition)
+
+
+@dataclass(frozen=True)
+class Exists(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    query: Query
+
+    def __post_init__(self) -> None:
+        _require_query(self.query, "Exists query")
+
+    def _render(self, context: _RenderContext) -> str:
+        return f"EXISTS {self.query._render(context)}"
+
+
+@dataclass(frozen=True)
+class When:
+    condition: Expression
+    result: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.condition, "When condition")
+        _require_expression(self.result, "When result")
+
+    def _render(self, context: _RenderContext) -> str:
+        condition = self.condition._render(context)
+        result = self.result._render(context)
+        return f"WHEN {condition} THEN {result}"
+
+
+@dataclass(frozen=True)
+class Else:
+    result: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.result, "Else result")
+
+    def _render(self, context: _RenderContext) -> str:
+        return f"ELSE {self.result._render(context)}"
+
+
+@dataclass(frozen=True, init=False)
+class Case(Expression):
+    operand: Expression | None
+    branches: tuple[When | Else, ...]
+
+    def __init__(
+        self,
+        *items: Expression | When | Else | Iterable[When | Else],
+    ) -> None:
+        operand: Expression | None = None
+        branch_items = items
+        if items and isinstance(items[0], Expression):
+            operand = items[0]
+            branch_items = items[1:]
+        raw = normalize_case_branches(
+            branch_items,
+            name="Case",
+            dialect="SQLite",
+            when_type=When,
+            else_type=Else,
+            require=_require_case_branch,
+        )
+        typed_branches = cast(tuple[When | Else, ...], raw)
+        if not any(isinstance(branch, When) for branch in typed_branches):
+            raise ValueError("Case requires at least one When branch")
+        else_positions = [index for index, branch in enumerate(typed_branches) if isinstance(branch, Else)]
+        if len(else_positions) > 1:
+            raise ValueError("Case allows at most one Else branch")
+        if else_positions and else_positions[0] != len(typed_branches) - 1:
+            raise ValueError("Case Else branch must be last")
+        object.__setattr__(self, "operand", operand)
+        object.__setattr__(self, "branches", typed_branches)
+
+    def _render(self, context: _RenderContext) -> str:
+        parts = ["CASE"]
+        if self.operand is not None:
+            parts.append(self.operand._render(context))
+        parts.extend(branch._render(context) for branch in self.branches)
+        parts.append("END")
+        return " ".join(parts)
+
+
+@dataclass(frozen=True)
+class Cast(Expression):
+    expression: Expression
+    type: str
+
+    def __post_init__(self) -> None:
+        _require_expression(self.expression, "Cast expression")
+        normalized = normalize_cast_type(self.type, dialect="SQLite")
+        object.__setattr__(self, "type", normalized)
+
+    def _render(self, context: _RenderContext) -> str:
+        expression = self.expression._render(context)
+        return f"CAST({expression} AS {self.type})"
+
+
+def _require_case_branch(branch: object, location: str) -> None:
+    if not isinstance(branch, (When, Else)):
+        raise TypeError(f"{location} must be a SQLite When or Else fragment")
+
+
+def _is_query(fragment: object) -> bool:
+    from vw.sqlite.query import Query
+
+    return isinstance(fragment, Query)
+
+
+def _require_query(query: object, location: str) -> None:
+    if not _is_query(query):
+        raise TypeError(f"{location} must be a SQLite Query")

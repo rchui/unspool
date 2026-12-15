@@ -43,6 +43,12 @@ column names, or the positional shorthand `With("name", query)` and
 `With("name", query, columns)`. CTE names are deduplicated according to the
 dialect's identifier rules.
 
+Expressions include `Case` with `When` and optional `Else` branches, an optional
+leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
+scalar expression, as a derived table via `From(As(query, "alias"))`, or inside
+`In` and `Exists` predicates; it renders parenthesized automatically. `Cast`
+accepts validated SQL type syntax rather than bound parameter values.
+
 Dialect notes:
 
 - MySQL requires 8.0+ for CTEs and 8.0.31+ for `INTERSECT`/`EXCEPT`.
