@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Set
-from typing import Any
+from typing import Any, cast
 
 OR_PRECEDENCE = 1
 AND_PRECEDENCE = 2
@@ -53,6 +53,100 @@ def normalize_in_values(
     if not raw:
         raise ValueError("In requires at least one value")
     return raw
+
+
+def normalize_join_columns(
+    value: object,
+    *,
+    name: str,
+    dialect: str,
+    fragment_type: type[Any],
+    require: Callable[[object, str], None],
+) -> tuple[object, ...]:
+    if isinstance(value, (str, bytes)):
+        raise TypeError(f"{name} must be {dialect} fragments or an ordered iterable of them")
+    if isinstance(value, fragment_type):
+        raw = (value,)
+    elif isinstance(value, Iterable):
+        _require_ordered(value, name=name)
+        raw = tuple(value)
+    else:
+        raw = (value,)
+
+    for column in raw:
+        require(column, f"{name} column")
+    if not raw:
+        raise ValueError(f"{name} requires at least one column")
+    return raw
+
+
+def resolve_join_condition(
+    *,
+    on: object | None,
+    kind: object,
+    using: object | None,
+    prefixes: Mapping[str, str],
+    dialect: str,
+    fragment_type: type[Any],
+    on_type: type[Any],
+    using_type: type[Any] | None,
+    require_fragment: Callable[[object, str], None],
+    require_using_column: Callable[[object, str], None],
+    unsupported_using_message: str | None = None,
+) -> tuple[str, object | None, tuple[object, ...]]:
+    if not isinstance(kind, str):
+        raise TypeError("Join kind must be a string")
+    normalized = " ".join(kind.strip().upper().split())
+    if normalized not in prefixes:
+        raise ValueError(f"Unsupported Join kind: {kind} ({dialect} does not support this join form)")
+
+    while isinstance(on, on_type):
+        on = on.condition
+
+    if using_type is None:
+        if using is not None:
+            raise ValueError(unsupported_using_message or f"{dialect} does not support USING join conditions")
+        using_columns: tuple[object, ...] = ()
+    else:
+        if isinstance(on, using_type):
+            if using is not None:
+                raise ValueError("Join cannot specify both ON and USING conditions")
+            using = on
+            on = None
+        if using is not None:
+            if isinstance(using, using_type):
+                using_columns = cast(tuple[object, ...], using.columns)
+            else:
+                using_columns = normalize_join_columns(
+                    using,
+                    name="Join using",
+                    dialect=dialect,
+                    fragment_type=fragment_type,
+                    require=require_using_column,
+                )
+        else:
+            using_columns = ()
+
+    prefix = prefixes[normalized]
+    if prefix == "CROSS JOIN":
+        if on is not None:
+            raise ValueError("Cross Join does not accept an ON condition")
+        if using_columns:
+            raise ValueError("Cross Join does not accept a USING condition")
+    elif prefix.startswith("NATURAL "):
+        if on is not None:
+            raise ValueError("Natural Join does not accept an ON condition")
+        if using_columns:
+            raise ValueError("Natural Join does not accept a USING condition")
+    else:
+        if on is not None and using_columns:
+            raise ValueError("Join cannot specify both ON and USING conditions")
+        if on is not None:
+            require_fragment(on, "Join condition")
+        elif not using_columns:
+            raise ValueError("Join requires an ON condition or a USING condition")
+
+    return normalized, on, using_columns
 
 
 def normalize_conditions(

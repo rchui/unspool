@@ -11,10 +11,17 @@ from vw.oracle.clauses import InnerJoin as InnerJoin
 from vw.oracle.clauses import Join as Join
 from vw.oracle.clauses import LeftJoin as LeftJoin
 from vw.oracle.clauses import Limit as Limit
+from vw.oracle.clauses import NaturalFullJoin as NaturalFullJoin
+from vw.oracle.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.oracle.clauses import NaturalJoin as NaturalJoin
+from vw.oracle.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.oracle.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.oracle.clauses import Offset as Offset
+from vw.oracle.clauses import On as On
 from vw.oracle.clauses import OrderBy as OrderBy
 from vw.oracle.clauses import RightJoin as RightJoin
 from vw.oracle.clauses import Select as Select
+from vw.oracle.clauses import Using as Using
 from vw.oracle.clauses import Where as Where
 from vw.oracle.core import SQL as SQL
 from vw.oracle.core import Column as Column

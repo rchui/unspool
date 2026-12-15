@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vw.sqlserver.clauses import From, Join, Limit, Offset, OrderBy, Select, Where
+from vw.sqlserver.clauses import From, Join, Limit, Offset, On, OrderBy, Select, Where
 from vw.sqlserver.core import SQL, Fragment, _RenderContext, _require_fragment
 
 
@@ -26,6 +26,8 @@ class Query:
                 raise ValueError(f"Query allows at most one {clause_type.__name__} clause")
         if any(isinstance(clause, Join) for clause in self.clauses):
             raise ValueError("Join must be used inside a From clause")
+        if any(isinstance(clause, On) for clause in self.clauses):
+            raise ValueError("On must be used inside a Join clause")
         offset_clause: Offset | None = None
         limit_clause: Limit | None = None
         has_order_by = False

@@ -261,3 +261,19 @@ def describe_joins() -> None:
     def it_rejects_non_join_extra_from_sources() -> None:
         with pytest.raises(TypeError, match="From join"):
             vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))
+
+
+def describe_join_capability_checks() -> None:
+    def it_rejects_using_and_natural_joins() -> None:
+        with pytest.raises(ValueError, match="does not support USING"):
+            vw.Join(vw.Table("orders"), using=[vw.Column("id")])
+        with pytest.raises(ValueError, match="Unsupported Join kind"):
+            vw.Join(vw.Table("orders"), kind="natural")
+        with pytest.raises(ValueError, match="Unsupported Join kind"):
+            vw.Join(vw.Table("orders"), vw.Eq(vw.Column("a"), vw.Column("b")), kind="natural left")
+        with pytest.raises(ValueError, match="does not support USING"):
+            vw.LeftJoin(vw.Table("orders"), using=[vw.Column("id")])
+        with pytest.raises(ValueError, match="On condition"):
+            vw.On(vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))))
+        with pytest.raises(ValueError, match="Join source"):
+            vw.Join(vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))), vw.Eq(vw.Column("a"), vw.Column("b")))

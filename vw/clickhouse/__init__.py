@@ -11,10 +11,17 @@ from vw.clickhouse.clauses import InnerJoin as InnerJoin
 from vw.clickhouse.clauses import Join as Join
 from vw.clickhouse.clauses import LeftJoin as LeftJoin
 from vw.clickhouse.clauses import Limit as Limit
+from vw.clickhouse.clauses import NaturalFullJoin as NaturalFullJoin
+from vw.clickhouse.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.clickhouse.clauses import NaturalJoin as NaturalJoin
+from vw.clickhouse.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.clickhouse.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.clickhouse.clauses import Offset as Offset
+from vw.clickhouse.clauses import On as On
 from vw.clickhouse.clauses import OrderBy as OrderBy
 from vw.clickhouse.clauses import RightJoin as RightJoin
 from vw.clickhouse.clauses import Select as Select
+from vw.clickhouse.clauses import Using as Using
 from vw.clickhouse.clauses import Where as Where
 from vw.clickhouse.core import SQL as SQL
 from vw.clickhouse.core import Column as Column

@@ -12,6 +12,7 @@ from vw.sqlserver.clauses import Join as Join
 from vw.sqlserver.clauses import LeftJoin as LeftJoin
 from vw.sqlserver.clauses import Limit as Limit
 from vw.sqlserver.clauses import Offset as Offset
+from vw.sqlserver.clauses import On as On
 from vw.sqlserver.clauses import OrderBy as OrderBy
 from vw.sqlserver.clauses import RightJoin as RightJoin
 from vw.sqlserver.clauses import Select as Select

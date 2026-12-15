@@ -11,10 +11,17 @@ from vw.postgres.clauses import InnerJoin as InnerJoin
 from vw.postgres.clauses import Join as Join
 from vw.postgres.clauses import LeftJoin as LeftJoin
 from vw.postgres.clauses import Limit as Limit
+from vw.postgres.clauses import NaturalFullJoin as NaturalFullJoin
+from vw.postgres.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.postgres.clauses import NaturalJoin as NaturalJoin
+from vw.postgres.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.postgres.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.postgres.clauses import Offset as Offset
+from vw.postgres.clauses import On as On
 from vw.postgres.clauses import OrderBy as OrderBy
 from vw.postgres.clauses import RightJoin as RightJoin
 from vw.postgres.clauses import Select as Select
+from vw.postgres.clauses import Using as Using
 from vw.postgres.clauses import Where as Where
 from vw.postgres.core import SQL as SQL
 from vw.postgres.core import Column as Column

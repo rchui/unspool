@@ -10,10 +10,16 @@ from vw.mysql.clauses import InnerJoin as InnerJoin
 from vw.mysql.clauses import Join as Join
 from vw.mysql.clauses import LeftJoin as LeftJoin
 from vw.mysql.clauses import Limit as Limit
+from vw.mysql.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.mysql.clauses import NaturalJoin as NaturalJoin
+from vw.mysql.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.mysql.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.mysql.clauses import Offset as Offset
+from vw.mysql.clauses import On as On
 from vw.mysql.clauses import OrderBy as OrderBy
 from vw.mysql.clauses import RightJoin as RightJoin
 from vw.mysql.clauses import Select as Select
+from vw.mysql.clauses import Using as Using
 from vw.mysql.clauses import Where as Where
 from vw.mysql.core import SQL as SQL
 from vw.mysql.core import Column as Column
