@@ -41,8 +41,12 @@ from vw.clickhouse.core import Table as Table
 from vw.clickhouse.expressions import Add as Add
 from vw.clickhouse.expressions import And as And
 from vw.clickhouse.expressions import Between as Between
+from vw.clickhouse.expressions import Case as Case
+from vw.clickhouse.expressions import Cast as Cast
 from vw.clickhouse.expressions import Divide as Divide
+from vw.clickhouse.expressions import Else as Else
 from vw.clickhouse.expressions import Eq as Eq
+from vw.clickhouse.expressions import Exists as Exists
 from vw.clickhouse.expressions import Function as Function
 from vw.clickhouse.expressions import Gt as Gt
 from vw.clickhouse.expressions import Gte as Gte
@@ -59,5 +63,6 @@ from vw.clickhouse.expressions import Not as Not
 from vw.clickhouse.expressions import Or as Or
 from vw.clickhouse.expressions import Raw as Raw
 from vw.clickhouse.expressions import Subtract as Subtract
+from vw.clickhouse.expressions import When as When
 from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query

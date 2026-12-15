@@ -64,6 +64,12 @@ variadically or as an ordered collection passed positionally or with `columns=`.
 `Values` accepts one or more rows of expressions; Oracle accepts a single row
 per `Values` clause.
 
+Expressions include `Case` with `When` and optional `Else` branches, an optional
+leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
+scalar expression, as a derived table via `From(As(query, "alias"))`, or inside
+`In` and `Exists` predicates; it renders parenthesized automatically. `Cast`
+accepts validated SQL type syntax rather than bound parameter values.
+
 Dialect notes:
 
 - MySQL requires 8.0+ for CTEs and 8.0.31+ for `INTERSECT`/`EXCEPT`.

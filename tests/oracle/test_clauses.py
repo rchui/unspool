@@ -150,7 +150,7 @@ def describe_aliases() -> None:
             vw.Select(vw.Column("u.id")),
             vw.From(vw.As(vw.Table("app.users"), "u")),
         ).render()
-        assert result.query == 'SELECT "U"."ID" FROM "APP"."USERS" AS "U"'
+        assert result.query == 'SELECT "U"."ID" FROM "APP"."USERS" "U"'
 
     def it_preserves_alias_case_when_requested() -> None:
         result = vw.Query(
@@ -201,7 +201,7 @@ def describe_joins() -> None:
         result = query.render()
         assert (
             result.query
-            == 'SELECT "U"."ID", "O"."TOTAL" FROM "USERS" AS "U" JOIN "ORDERS" AS "O" ON "U"."ID" = "O"."USER_ID" LEFT JOIN "PAYMENTS" AS "P" ON "P"."ORDER_ID" = "O"."ID" JOIN "ACCOUNTS" AS "A" ON "A"."ID" = :account_id WHERE "U"."ACTIVE" = :active'
+            == 'SELECT "U"."ID", "O"."TOTAL" FROM "USERS" "U" JOIN "ORDERS" "O" ON "U"."ID" = "O"."USER_ID" LEFT JOIN "PAYMENTS" "P" ON "P"."ORDER_ID" = "O"."ID" JOIN "ACCOUNTS" "A" ON "A"."ID" = :account_id WHERE "U"."ACTIVE" = :active'
         )
         assert result.params == {"account_id": 1, "active": True}
 
@@ -226,7 +226,7 @@ def describe_joins() -> None:
         result = query.render()
         assert (
             result.query
-            == 'SELECT "U"."ID" FROM "USERS" AS "U" RIGHT JOIN "ORDERS" AS "O" ON "U"."ID" = "O"."USER_ID" FULL JOIN "ITEMS" AS "I" ON "U"."ID" = "I"."USER_ID" CROSS JOIN "TAGS" AS "T"'
+            == 'SELECT "U"."ID" FROM "USERS" "U" RIGHT JOIN "ORDERS" "O" ON "U"."ID" = "O"."USER_ID" FULL JOIN "ITEMS" "I" ON "U"."ID" = "I"."USER_ID" CROSS JOIN "TAGS" "T"'
         )
 
     def it_validates_join_conditions_and_kinds() -> None:

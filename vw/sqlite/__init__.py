@@ -42,8 +42,12 @@ from vw.sqlite.core import Table as Table
 from vw.sqlite.expressions import Add as Add
 from vw.sqlite.expressions import And as And
 from vw.sqlite.expressions import Between as Between
+from vw.sqlite.expressions import Case as Case
+from vw.sqlite.expressions import Cast as Cast
 from vw.sqlite.expressions import Divide as Divide
+from vw.sqlite.expressions import Else as Else
 from vw.sqlite.expressions import Eq as Eq
+from vw.sqlite.expressions import Exists as Exists
 from vw.sqlite.expressions import Function as Function
 from vw.sqlite.expressions import Gt as Gt
 from vw.sqlite.expressions import Gte as Gte
@@ -60,5 +64,6 @@ from vw.sqlite.expressions import Not as Not
 from vw.sqlite.expressions import Or as Or
 from vw.sqlite.expressions import Raw as Raw
 from vw.sqlite.expressions import Subtract as Subtract
+from vw.sqlite.expressions import When as When
 from vw.sqlite.query import Insert as Insert
 from vw.sqlite.query import Query as Query

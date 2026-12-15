@@ -36,8 +36,12 @@ from vw.sqlserver.core import Table as Table
 from vw.sqlserver.expressions import Add as Add
 from vw.sqlserver.expressions import And as And
 from vw.sqlserver.expressions import Between as Between
+from vw.sqlserver.expressions import Case as Case
+from vw.sqlserver.expressions import Cast as Cast
 from vw.sqlserver.expressions import Divide as Divide
+from vw.sqlserver.expressions import Else as Else
 from vw.sqlserver.expressions import Eq as Eq
+from vw.sqlserver.expressions import Exists as Exists
 from vw.sqlserver.expressions import Function as Function
 from vw.sqlserver.expressions import Gt as Gt
 from vw.sqlserver.expressions import Gte as Gte
@@ -54,5 +58,6 @@ from vw.sqlserver.expressions import Not as Not
 from vw.sqlserver.expressions import Or as Or
 from vw.sqlserver.expressions import Raw as Raw
 from vw.sqlserver.expressions import Subtract as Subtract
+from vw.sqlserver.expressions import When as When
 from vw.sqlserver.query import Insert as Insert
 from vw.sqlserver.query import Query as Query

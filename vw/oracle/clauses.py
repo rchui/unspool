@@ -152,6 +152,10 @@ class As(Fragment):
         alias = _quote_alias(self.alias, preserve_case=self.preserve_case)
         return f"{self.expression._render(context)} AS {alias}"
 
+    def _render_table(self, context: _RenderContext) -> str:
+        alias = _quote_alias(self.alias, preserve_case=self.preserve_case)
+        return f"{self.expression._render(context)} {alias}"
+
 
 @dataclass(frozen=True)
 class On(Fragment):
@@ -265,7 +269,8 @@ class Join(Fragment):
         object.__setattr__(self, "kind", normalized)
 
     def _render(self, context: _RenderContext) -> str:
-        rendered = f"{_JOIN_PREFIXES[self.kind]} {self.source._render(context)}"
+        source = self.source._render_table(context) if isinstance(self.source, As) else self.source._render(context)
+        rendered = f"{_JOIN_PREFIXES[self.kind]} {source}"
         if self.on is not None:
             rendered += " ON " + self.on._render(context)
         elif self.using:
@@ -383,7 +388,8 @@ class From(Fragment):
         object.__setattr__(self, "joins", joins)
 
     def _render(self, context: _RenderContext) -> str:
-        rendered = "FROM " + self.source._render(context)
+        source = self.source._render_table(context) if isinstance(self.source, As) else self.source._render(context)
+        rendered = "FROM " + source
         if self.joins:
             rendered += " " + " ".join(join._render(context) for join in self.joins)
         return rendered

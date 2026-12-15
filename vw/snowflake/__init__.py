@@ -41,8 +41,12 @@ from vw.snowflake.core import Table as Table
 from vw.snowflake.expressions import Add as Add
 from vw.snowflake.expressions import And as And
 from vw.snowflake.expressions import Between as Between
+from vw.snowflake.expressions import Case as Case
+from vw.snowflake.expressions import Cast as Cast
 from vw.snowflake.expressions import Divide as Divide
+from vw.snowflake.expressions import Else as Else
 from vw.snowflake.expressions import Eq as Eq
+from vw.snowflake.expressions import Exists as Exists
 from vw.snowflake.expressions import Function as Function
 from vw.snowflake.expressions import Gt as Gt
 from vw.snowflake.expressions import Gte as Gte
@@ -59,5 +63,6 @@ from vw.snowflake.expressions import Not as Not
 from vw.snowflake.expressions import Or as Or
 from vw.snowflake.expressions import Raw as Raw
 from vw.snowflake.expressions import Subtract as Subtract
+from vw.snowflake.expressions import When as When
 from vw.snowflake.query import Insert as Insert
 from vw.snowflake.query import Query as Query

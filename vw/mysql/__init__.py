@@ -39,8 +39,12 @@ from vw.mysql.core import Table as Table
 from vw.mysql.expressions import Add as Add
 from vw.mysql.expressions import And as And
 from vw.mysql.expressions import Between as Between
+from vw.mysql.expressions import Case as Case
+from vw.mysql.expressions import Cast as Cast
 from vw.mysql.expressions import Divide as Divide
+from vw.mysql.expressions import Else as Else
 from vw.mysql.expressions import Eq as Eq
+from vw.mysql.expressions import Exists as Exists
 from vw.mysql.expressions import Function as Function
 from vw.mysql.expressions import Gt as Gt
 from vw.mysql.expressions import Gte as Gte
@@ -57,5 +61,6 @@ from vw.mysql.expressions import Not as Not
 from vw.mysql.expressions import Or as Or
 from vw.mysql.expressions import Raw as Raw
 from vw.mysql.expressions import Subtract as Subtract
+from vw.mysql.expressions import When as When
 from vw.mysql.query import Insert as Insert
 from vw.mysql.query import Query as Query

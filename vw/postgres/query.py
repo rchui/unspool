@@ -23,7 +23,7 @@ from vw.postgres.clauses import (
     With,
     _SetOperation,
 )
-from vw.postgres.core import SQL, Fragment, _RenderContext, _require_fragment
+from vw.postgres.core import SQL, Expression, Fragment, _RenderContext, _require_fragment
 
 _CLAUSE_ORDER = (
     With,
@@ -40,13 +40,16 @@ _CLAUSE_ORDER = (
 
 
 @dataclass(frozen=True, init=False)
-class Query:
+class Query(Expression):
     clauses: tuple[Fragment, ...]
 
     def __init__(self, *clauses: Fragment) -> None:
         for clause in clauses:
             _require_fragment(clause, "Query clause")
         object.__setattr__(self, "clauses", clauses)
+
+    def _render(self, context: _RenderContext) -> str:
+        return f"({self._render_in_context(context)})"
 
     def render(self) -> SQL:
         context = _RenderContext(params={})
