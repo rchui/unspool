@@ -39,8 +39,12 @@ from vw.postgres.core import Table as Table
 from vw.postgres.expressions import Add as Add
 from vw.postgres.expressions import And as And
 from vw.postgres.expressions import Between as Between
+from vw.postgres.expressions import Case as Case
+from vw.postgres.expressions import Cast as Cast
 from vw.postgres.expressions import Divide as Divide
+from vw.postgres.expressions import Else as Else
 from vw.postgres.expressions import Eq as Eq
+from vw.postgres.expressions import Exists as Exists
 from vw.postgres.expressions import Function as Function
 from vw.postgres.expressions import Gt as Gt
 from vw.postgres.expressions import Gte as Gte
@@ -57,4 +61,5 @@ from vw.postgres.expressions import Not as Not
 from vw.postgres.expressions import Or as Or
 from vw.postgres.expressions import Raw as Raw
 from vw.postgres.expressions import Subtract as Subtract
+from vw.postgres.expressions import When as When
 from vw.postgres.query import Query as Query

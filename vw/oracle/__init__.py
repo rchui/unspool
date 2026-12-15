@@ -39,8 +39,12 @@ from vw.oracle.core import Table as Table
 from vw.oracle.expressions import Add as Add
 from vw.oracle.expressions import And as And
 from vw.oracle.expressions import Between as Between
+from vw.oracle.expressions import Case as Case
+from vw.oracle.expressions import Cast as Cast
 from vw.oracle.expressions import Divide as Divide
+from vw.oracle.expressions import Else as Else
 from vw.oracle.expressions import Eq as Eq
+from vw.oracle.expressions import Exists as Exists
 from vw.oracle.expressions import Function as Function
 from vw.oracle.expressions import Gt as Gt
 from vw.oracle.expressions import Gte as Gte
@@ -57,4 +61,5 @@ from vw.oracle.expressions import Not as Not
 from vw.oracle.expressions import Or as Or
 from vw.oracle.expressions import Raw as Raw
 from vw.oracle.expressions import Subtract as Subtract
+from vw.oracle.expressions import When as When
 from vw.oracle.query import Query as Query

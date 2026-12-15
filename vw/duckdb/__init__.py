@@ -39,8 +39,12 @@ from vw.duckdb.core import Table as Table
 from vw.duckdb.expressions import Add as Add
 from vw.duckdb.expressions import And as And
 from vw.duckdb.expressions import Between as Between
+from vw.duckdb.expressions import Case as Case
+from vw.duckdb.expressions import Cast as Cast
 from vw.duckdb.expressions import Divide as Divide
+from vw.duckdb.expressions import Else as Else
 from vw.duckdb.expressions import Eq as Eq
+from vw.duckdb.expressions import Exists as Exists
 from vw.duckdb.expressions import Function as Function
 from vw.duckdb.expressions import Gt as Gt
 from vw.duckdb.expressions import Gte as Gte
@@ -57,4 +61,5 @@ from vw.duckdb.expressions import Not as Not
 from vw.duckdb.expressions import Or as Or
 from vw.duckdb.expressions import Raw as Raw
 from vw.duckdb.expressions import Subtract as Subtract
+from vw.duckdb.expressions import When as When
 from vw.duckdb.query import Query as Query
