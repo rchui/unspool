@@ -75,19 +75,33 @@ class Eq(Fragment):
         return f"{self.left._render(context)} = {self.right._render(context)}"
 
 
+@dataclass(frozen=True)
+class Distinct(Fragment):
+    def _render(self, context: _RenderContext) -> str:
+        return "DISTINCT"
+
+
 @dataclass(frozen=True, init=False)
 class Select(Fragment):
     columns: tuple[Fragment, ...]
+    distinct: bool
 
-    def __init__(self, *columns: Fragment) -> None:
-        for column in columns:
-            _require_fragment(column, "Select column")
-        object.__setattr__(self, "columns", columns)
+    def __init__(self, *items: Fragment) -> None:
+        for item in items:
+            _require_fragment(item, "Select item")
+        distinct = isinstance(items[0], Distinct) if items else False
+        if distinct:
+            items = items[1:]
+        if any(isinstance(item, Distinct) for item in items):
+            raise ValueError("Select accepts Distinct only as its first item")
+        object.__setattr__(self, "columns", items)
+        object.__setattr__(self, "distinct", distinct)
 
     def _render(self, context: _RenderContext) -> str:
         if not self.columns:
             raise ValueError("Select requires at least one expression")
-        return "SELECT " + ", ".join(column._render(context) for column in self.columns)
+        prefix = "SELECT DISTINCT " if self.distinct else "SELECT "
+        return prefix + ", ".join(column._render(context) for column in self.columns)
 
 
 @dataclass(frozen=True)
@@ -112,6 +126,87 @@ class Where(Fragment):
         return "WHERE " + self.condition._render(context)
 
 
+@dataclass(frozen=True)
+class Asc(Fragment):
+    expression: Fragment
+
+    def __post_init__(self) -> None:
+        _require_fragment(self.expression, "Asc expression")
+
+    def _render(self, context: _RenderContext) -> str:
+        return f"{self.expression._render(context)} ASC"
+
+
+@dataclass(frozen=True)
+class Desc(Fragment):
+    expression: Fragment
+
+    def __post_init__(self) -> None:
+        _require_fragment(self.expression, "Desc expression")
+
+    def _render(self, context: _RenderContext) -> str:
+        return f"{self.expression._render(context)} DESC"
+
+
+@dataclass(frozen=True, init=False)
+class OrderBy(Fragment):
+    terms: tuple[Fragment, ...]
+
+    def __init__(self, *terms: Fragment) -> None:
+        for term in terms:
+            _require_fragment(term, "OrderBy term")
+        object.__setattr__(self, "terms", terms)
+
+    def _render(self, context: _RenderContext) -> str:
+        if not self.terms:
+            raise ValueError("OrderBy requires at least one expression")
+        return "ORDER BY " + ", ".join(term._render(context) for term in self.terms)
+
+
+@dataclass(frozen=True)
+class Limit(Fragment):
+    """LIMIT clause using a non-negative integer literal or a bound Param."""
+
+    count: int | Param
+
+    def __post_init__(self) -> None:
+        if isinstance(self.count, bool):
+            raise TypeError("Limit count must be a non-negative integer or Param")
+        if isinstance(self.count, int):
+            if self.count < 0:
+                raise ValueError("Limit count must be non-negative")
+            return
+        if not isinstance(self.count, Param):
+            raise TypeError("Limit count must be a non-negative integer or Param")
+
+    def _render(self, context: _RenderContext) -> str:
+        if isinstance(self.count, int):
+            return f"LIMIT {self.count}"
+        return "LIMIT " + self.count._render(context)
+
+
+@dataclass(frozen=True)
+class Offset(Fragment):
+    """OFFSET clause using a non-negative integer literal or a bound Param."""
+
+    count: int | Param
+
+    def __post_init__(self) -> None:
+        if isinstance(self.count, bool):
+            raise TypeError("Offset count must be a non-negative integer or Param")
+        if isinstance(self.count, int):
+            if self.count < 0:
+                raise ValueError("Offset count must be non-negative")
+            return
+        if not isinstance(self.count, Param):
+            raise TypeError("Offset count must be a non-negative integer or Param")
+
+    def _render(self, context: _RenderContext) -> str:
+        if isinstance(self.count, int):
+            return f"OFFSET {self.count}"
+        return "OFFSET " + self.count._render(context)
+
+
 @dataclass(frozen=True, init=False)
 class Query:
     clauses: tuple[Fragment, ...]
@@ -125,11 +220,11 @@ class Query:
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
-        for clause_type in (From, Where):
+        for clause_type in (From, Where, OrderBy, Limit, Offset):
             if sum(isinstance(clause, clause_type) for clause in self.clauses) > 1:
                 raise ValueError(f"Query allows at most one {clause_type.__name__} clause")
         context = _RenderContext(params={})
-        order = {Select: 0, From: 1, Where: 2}
+        order = {Select: 0, From: 1, Where: 2, OrderBy: 3, Limit: 4, Offset: 5}
         indexed = sorted(enumerate(self.clauses), key=lambda item: (order.get(type(item[1]), 99), item[0]))
         rendered = [clause._render(context) for _, clause in indexed]
         return SQL(query=" ".join(rendered), params=context.params)
