@@ -1,120 +1,48 @@
 # vw
 
-**SQL, made composable.**
+`vw` builds SQL from composable, dialect-specific Python components instead of
+joining SQL strings. Components stay close to SQL syntax and render directly to
+SQL text plus bound parameters.
 
-vw is a lightweight library that brings Polars-inspired method chaining to the world of SQL. It’s built for developers who love the expressiveness of SQL but are tired of fighting the fragility of string concatenation and the "black box" of heavy ORMs.
-
-Stop fearing the complexity of large queries. vw lets you fully embrace SQL by treating query segments as first-class, reusable building blocks. Build, pipe, and compose your logic with the fluidity of a modern fluent API, while keeping the full power of the database exactly where it belongs—at your fingertips.
-
-- Love SQL: No abstractions that hide the engine. Write real SQL logic, just more cleanly.
-
-- Lose the Fear: Break "monster queries" into small, testable, and chainable methods.
-
-- Polars-Inspired: If you can use a data frame, you can build a query.
-
-## Usage
-
-Here's a simple example using vw with SQLAlchemy:
+The initial implementation provides the same small fragment API for
+PostgreSQL, MySQL, DuckDB, and Snowflake. Each module has its own component
+types, identifier quoting, and parameter syntax. For example:
 
 ```python
-import vw.postgres as vw
-from sqlalchemy import create_engine, text
+from vw.postgres import Column, Eq, From, Param, Query, Select, Table, Where
 
-# Create your database connection
-engine = create_engine("postgresql://user:password@localhost/mydb")
-
-# Build a query with vw
-users = vw.ref("users")
-orders = vw.ref("orders")
-
-user_id = vw.param("user_id", 123)
-status = vw.param("status", "active")
-
-query = (
-    users
-    .join.inner(
-        orders,
-        on=[
-            users.col("id") == user_id,
-            orders.col("status") == status
-        ]
-    )
-    .select(users.col("name"), orders.col("total"))
+query = Query(
+    Where(Eq(Column("active"), Param("active", True))),
+    From(Table("users")),
+    Select(Column("id"), Column("email")),
 )
 
-# Render to SQL and parameters
-result = vw.render(query)
-
-print(result.query)
->>> "SELECT users.name, orders.total FROM users INNER JOIN orders ON (users.id = $user_id) AND (orders.status = $status)"
-
-print(result.params)
->>> {"user_id": 123, "status": "active"}
-
-# Execute with SQLAlchemy
-with engine.connect() as connection:
-    rows = connection.execute(
-        text(result.query),
-        result.params
-    )
-    for row in rows:
-        print(row)
+sql = query.render()
+assert sql.query == 'SELECT "id", "email" FROM "users" WHERE "active" = %(active)s'
+assert sql.params == {"active": True}
 ```
 
-## Installation
+Use `vw.mysql`, `vw.duckdb`, or `vw.snowflake` in the same way. `Query` emits
+clauses in SQL order regardless of the order in which they are passed. `Param`
+values stay separate from SQL text.
 
-Install using uv:
+See [the design](docs/design.md) for the goals, rationale, and direction of the
+library.
 
-```bash
-uv pip install .
-```
+## API status
 
-For development:
-
-```bash
-uv pip install -e ".[dev]"
-```
+This is a clean-slate, pre-1.0 redesign. The previous fluent API was removed;
+the fragment API is an incompatible replacement and is still being built out.
 
 ## Development
 
-### Setup
+Install the pinned tools and project dependencies with `mise install` and
+`uv sync --dev`. Use mise tasks as the development interface:
 
-```bash
-# Install dependencies
-uv pip install -e ".[dev]"
+```sh
+mise run lint
+mise run format
+mise run typecheck
+mise run test
+mise run check
 ```
-
-### Linting and Formatting
-
-This project uses ruff for linting and formatting:
-
-```bash
-# Check code
-ruff check .
-
-# Format code
-ruff format .
-
-# Fix auto-fixable issues
-ruff check --fix .
-```
-
-### Running the CLI
-
-```bash
-vw --version
-vw
-```
-
-## License
-
-MIT
-
-
-## Personal Note
-
-This project was kickstarted by this article from HackerNews:
-
-- https://willmcgugan.github.io/toad-released/
-
-I will readily admit that this repo and the contents within with heavy assistance from LLMs. I've had the idea for this library for a few years and I've never had the time, nor the energy, to put pen to paper. Without these tools, it is unlikely that it would have ever seen the light of day. And for that I am thankful.

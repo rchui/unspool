@@ -1,14 +1,20 @@
-default: test
+default: check
 
-format:
-	uv run ruff check --fix .
-	uv run ruff format .
+check:
+	mise run check
 
 test:
-	uv run pytest
-	uv run ruff check .
-	uv run ruff format --check .
-	uv run ty check .
+	mise run test
+
+lint:
+	mise run lint
+
+format:
+	mise run format
+
+typecheck:
+	mise run typecheck
 
 env:
+	mise install
 	uv sync --dev
