@@ -1,64 +1,11 @@
-"""BDD coverage for the duckdb SQL fragment API."""
+"""BDD coverage for the snowflake SQL fragment API."""
 
 from typing import cast
 
 import pytest
 
-import vw.duckdb as vw
-import vw.snowflake as other
-
-
-def describe_fragments() -> None:
-    def it_orders_clauses_and_binds_parameters() -> None:
-        query = vw.Query(
-            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
-            vw.From(vw.Table("app.users")),
-            vw.Select(vw.Column("id"), vw.Column("profile.name")),
-        )
-
-        result = query.render()
-        assert result.query == 'SELECT "id", "profile"."name" FROM "app"."users" WHERE "active" = $active'
-        assert result.params == {"active": True}
-
-    def it_escapes_identifier_quotes() -> None:
-        result = vw.Query(vw.Select(vw.Column('a"b'))).render()
-
-        assert result.query == 'SELECT "a""b"'
-        assert result.params == {}
-
-    def it_requires_exactly_one_select_clause() -> None:
-        with pytest.raises(ValueError, match="exactly one Select"):
-            vw.Query(vw.From(vw.Table("users"))).render()
-
-    def it_rejects_duplicate_clauses() -> None:
-        query = vw.Query(
-            vw.Select(vw.Column("id")),
-            vw.From(vw.Table("users")),
-            vw.From(vw.Table("archived_users")),
-        )
-
-        with pytest.raises(ValueError, match="at most one From"):
-            query.render()
-
-    def it_rejects_fragments_from_another_dialect() -> None:
-        with pytest.raises(TypeError, match="must be a"):
-            vw.Query(cast(vw.Fragment, other.Select(other.Column("id"))))
-
-    def it_rejects_foreign_fragments_inside_composite_nodes() -> None:
-        with pytest.raises(TypeError, match="DuckDB fragment"):
-            vw.Select(cast(vw.Fragment, other.Column("id")))
-        with pytest.raises(TypeError):
-            vw.Eq(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
-        with pytest.raises(TypeError):
-            vw.From(cast(vw.Fragment, other.Table("users")))
-        with pytest.raises(TypeError):
-            vw.Where(cast(vw.Fragment, other.Eq(other.Column("id"), other.Param("id", 1))))
-
-    def it_rejects_invalid_parameter_names() -> None:
-        query = vw.Query(vw.Select(vw.Param("bad name", 1)))
-
-        with pytest.raises(ValueError, match="valid SQL parameter identifiers"):
-            query.render()
+import vw.duckdb as other
+import vw.snowflake as vw
 
 
 def describe_distinct() -> None:
@@ -107,7 +54,7 @@ def describe_order_by() -> None:
             query.render()
 
     def it_rejects_foreign_fragments() -> None:
-        with pytest.raises(TypeError, match="DuckDB fragment"):
+        with pytest.raises(TypeError, match="Snowflake fragment"):
             vw.OrderBy(cast(vw.Fragment, other.Column("id")))
         with pytest.raises(TypeError):
             vw.Asc(cast(vw.Fragment, other.Column("id")))
@@ -122,7 +69,7 @@ def describe_limit() -> None:
         assert literal.params == {}
 
         bound = vw.Query(vw.Select(vw.Column("id")), vw.Limit(vw.Param("limit", 10))).render()
-        assert bound.query == 'SELECT "id" LIMIT $limit'
+        assert bound.query == 'SELECT "id" LIMIT %(limit)s'
         assert bound.params == {"limit": 10}
 
     def it_rejects_duplicate_limit_clauses() -> None:
@@ -145,21 +92,20 @@ def describe_limit() -> None:
 
 def describe_offset() -> None:
     def it_renders_literal_and_bound_offsets() -> None:
-        literal = vw.Query(vw.Select(vw.Column("id")), vw.Offset(20)).render()
-        assert literal.query == 'SELECT "id" OFFSET 20'
+        literal = vw.Query(vw.Select(vw.Column("id")), vw.Limit(10), vw.Offset(20)).render()
+        assert literal.query == 'SELECT "id" LIMIT 10 OFFSET 20'
 
         bound = vw.Query(
             vw.Select(vw.Column("id")),
             vw.Limit(vw.Param("limit", 10)),
             vw.Offset(vw.Param("offset", 20)),
         ).render()
-        assert bound.query == 'SELECT "id" LIMIT $limit OFFSET $offset'
+        assert bound.query == 'SELECT "id" LIMIT %(limit)s OFFSET %(offset)s'
         assert bound.params == {"limit": 10, "offset": 20}
 
-    def it_allows_offset_without_limit() -> None:
-        result = vw.Query(vw.Select(vw.Column("id")), vw.Offset(5)).render()
-
-        assert result.query == 'SELECT "id" OFFSET 5'
+    def it_requires_limit_when_offset_is_present() -> None:
+        with pytest.raises(ValueError, match="Offset requires Limit"):
+            vw.Query(vw.Select(vw.Column("id")), vw.Offset(5)).render()
 
     def it_rejects_duplicate_offset_clauses() -> None:
         query = vw.Query(vw.Select(vw.Column("id")), vw.Limit(1), vw.Offset(1), vw.Offset(2))
@@ -177,25 +123,6 @@ def describe_offset() -> None:
     def it_rejects_foreign_parameters() -> None:
         with pytest.raises(TypeError):
             vw.Offset(cast(vw.Param, other.Param("offset", 1)))
-
-
-def describe_query() -> None:
-    def it_orders_distinct_ordering_limit_and_offset_clauses() -> None:
-        query = vw.Query(
-            vw.Offset(20),
-            vw.Limit(10),
-            vw.OrderBy(vw.Desc(vw.Column("created_at"))),
-            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
-            vw.From(vw.Table("users")),
-            vw.Select(vw.Distinct(), vw.Column("id"), vw.Column("created_at")),
-        )
-
-        result = query.render()
-        assert result.query == (
-            'SELECT DISTINCT "id", "created_at" FROM "users" WHERE "active" = $active '
-            'ORDER BY "created_at" DESC LIMIT 10 OFFSET 20'
-        )
-        assert result.params == {"active": True}
 
 
 def describe_aliases() -> None:
@@ -262,7 +189,7 @@ def describe_joins() -> None:
         result = query.render()
         assert (
             result.query
-            == 'SELECT "u"."id", "o"."total" FROM "users" AS "u" JOIN "orders" AS "o" ON "u"."id" = "o"."user_id" LEFT JOIN "payments" AS "p" ON "p"."order_id" = "o"."id" JOIN "accounts" AS "a" ON "a"."id" = $account_id WHERE "u"."active" = $active'
+            == 'SELECT "u"."id", "o"."total" FROM "users" AS "u" JOIN "orders" AS "o" ON "u"."id" = "o"."user_id" LEFT JOIN "payments" AS "p" ON "p"."order_id" = "o"."id" JOIN "accounts" AS "a" ON "a"."id" = %(account_id)s WHERE "u"."active" = %(active)s'
         )
         assert result.params == {"account_id": 1, "active": True}
 
@@ -309,12 +236,3 @@ def describe_joins() -> None:
     def it_rejects_non_join_extra_from_sources() -> None:
         with pytest.raises(TypeError, match="From join"):
             vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))
-
-    def it_rejects_join_clauses_outside_from() -> None:
-        query = vw.Query(
-            vw.Select(vw.Column("a")),
-            vw.Join(vw.Table("t"), vw.Eq(vw.Column("a"), vw.Column("b"))),
-        )
-
-        with pytest.raises(ValueError, match="inside a From clause"):
-            query.render()
