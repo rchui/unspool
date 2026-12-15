@@ -38,8 +38,12 @@ class Fragment:
         raise NotImplementedError
 
 
+class Expression(Fragment):
+    """A ClickHouse expression fragment usable as an operand or predicate."""
+
+
 @dataclass(frozen=True)
-class Column(Fragment):
+class Column(Expression):
     name: str
 
     def _render(self, context: _RenderContext) -> str:
@@ -47,7 +51,7 @@ class Column(Fragment):
 
 
 @dataclass(frozen=True)
-class Table(Fragment):
+class Table(Expression):
     name: str
 
     def _render(self, context: _RenderContext) -> str:
@@ -55,7 +59,7 @@ class Table(Fragment):
 
 
 @dataclass(frozen=True)
-class Param(Fragment):
+class Param(Expression):
     name: str
     value: Any
 
@@ -66,6 +70,11 @@ class Param(Fragment):
 def _require_fragment(fragment: object, location: str) -> None:
     if not isinstance(fragment, Fragment):
         raise TypeError(f"{location} must be a ClickHouse fragment")
+
+
+def _require_expression(fragment: object, location: str) -> None:
+    if not isinstance(fragment, Expression):
+        raise TypeError(f"{location} must be a ClickHouse expression")
 
 
 def _quote_identifier(name: str) -> str:
