@@ -1,13 +1,16 @@
 [project]
 name = "vw"
 version = "0.0.2"
-description = "A Python library"
+description = "Composable, dialect-specific SQL fragments"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = [
-    "strenum",
-    "typing_extensions",
-]
+dependencies = []
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]"]
+mysql = ["mysql-connector-python"]
+duckdb = ["duckdb"]
+snowflake = ["snowflake-connector-python"]
 
 [dependency-groups]
 dev = [

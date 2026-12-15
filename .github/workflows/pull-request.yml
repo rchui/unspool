@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: 'actions/checkout@v6'
 
+      - uses: 'jdx/mise-action@v5'
+
       - uses: 'astral-sh/setup-uv@v7'
         with:
           enable-cache: true
@@ -19,4 +21,4 @@ jobs:
           make env
 
       - run: |
-          make test
+          make check
