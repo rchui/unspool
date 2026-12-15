@@ -5,9 +5,13 @@ from vw.postgres.clauses import Asc as Asc
 from vw.postgres.clauses import CrossJoin as CrossJoin
 from vw.postgres.clauses import Desc as Desc
 from vw.postgres.clauses import Distinct as Distinct
+from vw.postgres.clauses import Except as Except
 from vw.postgres.clauses import From as From
 from vw.postgres.clauses import FullJoin as FullJoin
+from vw.postgres.clauses import GroupBy as GroupBy
+from vw.postgres.clauses import Having as Having
 from vw.postgres.clauses import InnerJoin as InnerJoin
+from vw.postgres.clauses import Intersect as Intersect
 from vw.postgres.clauses import Join as Join
 from vw.postgres.clauses import LeftJoin as LeftJoin
 from vw.postgres.clauses import Limit as Limit
@@ -15,7 +19,10 @@ from vw.postgres.clauses import Offset as Offset
 from vw.postgres.clauses import OrderBy as OrderBy
 from vw.postgres.clauses import RightJoin as RightJoin
 from vw.postgres.clauses import Select as Select
+from vw.postgres.clauses import Union as Union
+from vw.postgres.clauses import UnionAll as UnionAll
 from vw.postgres.clauses import Where as Where
+from vw.postgres.clauses import With as With
 from vw.postgres.core import SQL as SQL
 from vw.postgres.core import Column as Column
 from vw.postgres.core import Fragment as Fragment

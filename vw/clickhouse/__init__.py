@@ -5,9 +5,13 @@ from vw.clickhouse.clauses import Asc as Asc
 from vw.clickhouse.clauses import CrossJoin as CrossJoin
 from vw.clickhouse.clauses import Desc as Desc
 from vw.clickhouse.clauses import Distinct as Distinct
+from vw.clickhouse.clauses import Except as Except
 from vw.clickhouse.clauses import From as From
 from vw.clickhouse.clauses import FullJoin as FullJoin
+from vw.clickhouse.clauses import GroupBy as GroupBy
+from vw.clickhouse.clauses import Having as Having
 from vw.clickhouse.clauses import InnerJoin as InnerJoin
+from vw.clickhouse.clauses import Intersect as Intersect
 from vw.clickhouse.clauses import Join as Join
 from vw.clickhouse.clauses import LeftJoin as LeftJoin
 from vw.clickhouse.clauses import Limit as Limit
@@ -15,7 +19,10 @@ from vw.clickhouse.clauses import Offset as Offset
 from vw.clickhouse.clauses import OrderBy as OrderBy
 from vw.clickhouse.clauses import RightJoin as RightJoin
 from vw.clickhouse.clauses import Select as Select
+from vw.clickhouse.clauses import Union as Union
+from vw.clickhouse.clauses import UnionAll as UnionAll
 from vw.clickhouse.clauses import Where as Where
+from vw.clickhouse.clauses import With as With
 from vw.clickhouse.core import SQL as SQL
 from vw.clickhouse.core import Column as Column
 from vw.clickhouse.core import Fragment as Fragment

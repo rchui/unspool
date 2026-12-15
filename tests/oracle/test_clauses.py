@@ -248,3 +248,184 @@ def describe_joins() -> None:
     def it_rejects_non_join_extra_from_sources() -> None:
         with pytest.raises(TypeError, match="From join"):
             vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))
+
+
+def describe_group_by_and_having() -> None:
+    def it_renders_grouping_and_having_clauses_in_query_order() -> None:
+        query = vw.Query(
+            vw.Having(vw.Gt(vw.Column("total"), vw.Param("minimum", 10))),
+            vw.GroupBy(vw.Column("region"), vw.Column("status")),
+            vw.From(vw.Table("orders")),
+            vw.Select(vw.Column("region"), vw.Column("status")),
+            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
+        )
+
+        result = query.render()
+        assert (
+            result.query
+            == 'SELECT "REGION", "STATUS" FROM "ORDERS" WHERE "ACTIVE" = :active GROUP BY "REGION", "STATUS" HAVING "TOTAL" > :minimum'
+        )
+        assert result.params == {"active": True, "minimum": 10}
+
+    def it_validates_group_by_and_having_fragments() -> None:
+        with pytest.raises(ValueError, match="at least one expression"):
+            vw.GroupBy()
+        with pytest.raises(TypeError, match="Oracle fragment"):
+            vw.GroupBy(cast(vw.Fragment, other.Column("id")))
+        with pytest.raises(TypeError, match="Oracle fragment"):
+            vw.Having(cast(vw.Fragment, other.Column("id")))
+        with pytest.raises(ValueError, match="at most one GroupBy"):
+            vw.Query(
+                vw.Select(vw.Column("id")),
+                vw.GroupBy(vw.Column("a")),
+                vw.GroupBy(vw.Column("b")),
+            ).render()
+        with pytest.raises(ValueError, match="at most one Having"):
+            vw.Query(
+                vw.Select(vw.Column("id")),
+                vw.Having(vw.Eq(vw.Column("a"), vw.Param("a", 1))),
+                vw.Having(vw.Eq(vw.Column("b"), vw.Param("b", 2))),
+            ).render()
+
+
+def describe_set_operations() -> None:
+    def it_renders_each_set_operation_before_ordering_and_pagination() -> None:
+        right = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("archived")))
+        for operation, keyword in (
+            (vw.Union, "UNION"),
+            (vw.UnionAll, "UNION ALL"),
+            (vw.Intersect, "INTERSECT"),
+            (vw.Except, "MINUS"),
+        ):
+            result = vw.Query(
+                vw.OrderBy(vw.Column("id")),
+                operation(right),
+                vw.From(vw.Table("active")),
+                vw.Select(vw.Column("id")),
+                vw.Limit(5),
+            ).render()
+            assert result.query == (
+                f'SELECT "ID" FROM "ACTIVE" {keyword} SELECT "ID" FROM "ARCHIVED" ORDER BY "ID" FETCH FIRST 5 ROWS ONLY'
+            )
+            assert result.params == {}
+
+    def it_rejects_multiple_set_operation_clauses_in_one_query() -> None:
+        right = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("archived")))
+        with pytest.raises(ValueError, match="at most one set operation"):
+            vw.Query(
+                vw.Select(vw.Column("id")),
+                vw.From(vw.Table("active")),
+                vw.Union(right),
+                vw.Intersect(right),
+            ).render()
+
+    def it_parenthesizes_nested_set_operands() -> None:
+        inner = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("c")))
+        right = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("b")),
+            vw.Intersect(inner),
+        )
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("a")),
+            vw.Union(right),
+        ).render()
+
+        assert result.query == ('SELECT "ID" FROM "A" UNION (SELECT "ID" FROM "B" INTERSECT SELECT "ID" FROM "C")')
+
+    def it_binds_parameters_and_parenthesizes_grouped_right_operands() -> None:
+        right = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
+            vw.OrderBy(vw.Column("id")),
+            vw.Limit(2),
+        )
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(vw.Gt(vw.Column("id"), vw.Param("minimum", 5))),
+            vw.Union(right),
+        ).render()
+
+        assert result.query == (
+            'SELECT "ID" WHERE "ID" > :minimum '
+            'UNION (SELECT "ID" WHERE "ACTIVE" = :active '
+            'ORDER BY "ID" FETCH FIRST 2 ROWS ONLY)'
+        )
+        assert result.params == {"minimum": 5, "active": True}
+
+    def it_rejects_foreign_queries() -> None:
+        foreign = cast(vw.Query, other.Query(other.Select(other.Column("id"))))
+        for operation in (vw.Union, vw.UnionAll, vw.Intersect, vw.Except):
+            with pytest.raises(TypeError, match="Oracle Query"):
+                operation(foreign)
+
+
+def describe_ctes() -> None:
+    def it_renders_ctes_with_columns_and_parameters() -> None:
+        first = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("users")),
+            vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
+        )
+        second = vw.Query(vw.Select(vw.Column("user_id")), vw.From(vw.Table("orders")))
+        result = vw.Query(
+            vw.With(("active_users", first, ("user_id",)), ("orders", second)),
+            vw.Select(vw.Column("user_id")),
+            vw.From(vw.Table("active_users")),
+        ).render()
+
+        assert result.query == (
+            'WITH "ACTIVE_USERS" ("USER_ID") AS '
+            '(SELECT "ID" FROM "USERS" WHERE "ACTIVE" = :active), '
+            '"ORDERS" AS (SELECT "USER_ID" FROM "ORDERS") '
+            'SELECT "USER_ID" FROM "ACTIVE_USERS"'
+        )
+        assert result.params == {"active": True}
+
+    def it_supports_cte_shorthand_and_recursive() -> None:
+        base = vw.Query(vw.Select(vw.Column("id")))
+        result = vw.Query(
+            vw.With("tree", base, recursive=True),
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("tree")),
+        ).render()
+
+        assert result.query == ('WITH RECURSIVE "TREE" AS (SELECT "ID") SELECT "ID" FROM "TREE"')
+
+        column_result = vw.Query(
+            vw.With("tagged", base, ("node_id",)),
+            vw.Select(vw.Column("node_id")),
+            vw.From(vw.Table("tagged")),
+        ).render()
+        assert column_result.query == ('WITH "TAGGED" ("NODE_ID") AS (SELECT "ID") SELECT "NODE_ID" FROM "TAGGED"')
+
+    def it_quotes_cte_columns_without_splitting_dots() -> None:
+        base = vw.Query(vw.Select(vw.Column("id")))
+        result = vw.Query(
+            vw.With(("c", base, ("a.b",))),
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("c")),
+        ).render()
+
+        assert result.query == ('WITH "C" ("A.B") AS (SELECT "ID") SELECT "ID" FROM "C"')
+
+    def it_validates_ctes() -> None:
+        base = vw.Query(vw.Select(vw.Column("id")))
+        foreign = cast(vw.Query, other.Query(other.Select(other.Column("id"))))
+        with pytest.raises(ValueError, match="at least one CTE"):
+            vw.With()
+        with pytest.raises(TypeError, match="tuple"):
+            vw.With(cast(object, "single"))
+        with pytest.raises(TypeError, match="Oracle Query"):
+            vw.With(("x", foreign))
+        with pytest.raises(TypeError, match="Oracle Query"):
+            vw.With("a", "b")
+        with pytest.raises(ValueError, match="Duplicate With name"):
+            vw.With(("x", base), ("x", base))
+        with pytest.raises(ValueError, match="Duplicate With name"):
+            vw.With(("t", base), ("T", base))
+        with pytest.raises(ValueError, match="must not be empty"):
+            vw.With(("", base))
+        with pytest.raises(TypeError, match="recursive"):
+            vw.With(("x", base), recursive=cast(bool, 1))

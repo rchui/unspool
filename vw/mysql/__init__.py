@@ -5,8 +5,12 @@ from vw.mysql.clauses import Asc as Asc
 from vw.mysql.clauses import CrossJoin as CrossJoin
 from vw.mysql.clauses import Desc as Desc
 from vw.mysql.clauses import Distinct as Distinct
+from vw.mysql.clauses import Except as Except
 from vw.mysql.clauses import From as From
+from vw.mysql.clauses import GroupBy as GroupBy
+from vw.mysql.clauses import Having as Having
 from vw.mysql.clauses import InnerJoin as InnerJoin
+from vw.mysql.clauses import Intersect as Intersect
 from vw.mysql.clauses import Join as Join
 from vw.mysql.clauses import LeftJoin as LeftJoin
 from vw.mysql.clauses import Limit as Limit
@@ -14,7 +18,10 @@ from vw.mysql.clauses import Offset as Offset
 from vw.mysql.clauses import OrderBy as OrderBy
 from vw.mysql.clauses import RightJoin as RightJoin
 from vw.mysql.clauses import Select as Select
+from vw.mysql.clauses import Union as Union
+from vw.mysql.clauses import UnionAll as UnionAll
 from vw.mysql.clauses import Where as Where
+from vw.mysql.clauses import With as With
 from vw.mysql.core import SQL as SQL
 from vw.mysql.core import Column as Column
 from vw.mysql.core import Fragment as Fragment

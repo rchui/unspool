@@ -33,6 +33,25 @@ normalizes names to uppercase before quoting by default; pass
 `preserve_case=True` to `Column`, `Table`, or `As` for quoted case-sensitive
 names.
 
+Queries also support `GroupBy`, `Having`, `With` CTEs, and the set operations
+`Union`, `UnionAll`, `Intersect`, and `Except`. A `Query` accepts at most one
+set operation so mixed operator precedence is always explicit: put the nested
+operation in the right-hand query and it will be parenthesized automatically.
+`OrderBy`, `Limit`, and `Offset` on the outer query apply to the compound
+result. A `With` clause accepts `(name, query)` pairs, an optional tuple of
+column names, or the positional shorthand `With("name", query)` and
+`With("name", query, columns)`. CTE names are deduplicated according to the
+dialect's identifier rules.
+
+Dialect notes:
+
+- MySQL requires 8.0+ for CTEs and 8.0.31+ for `INTERSECT`/`EXCEPT`.
+- Oracle's `Except` renders `MINUS` for compatibility across Oracle releases.
+- ClickHouse does not support CTE column lists; `With` rejects them rather
+  than emitting invalid SQL. `INTERSECT`, `EXCEPT`, and `WITH RECURSIVE`
+  require current ClickHouse releases.
+- SQL Server treats CTE names case-insensitively for duplicate detection.
+
 See [the design](docs/design.md) for the goals, rationale, and direction of the
 library.
 

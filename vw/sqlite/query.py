@@ -4,8 +4,33 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vw.sqlite.clauses import From, Join, Limit, Offset, OrderBy, Select, Where
+from vw.sqlite.clauses import (
+    From,
+    GroupBy,
+    Having,
+    Join,
+    Limit,
+    Offset,
+    OrderBy,
+    Select,
+    Where,
+    With,
+    _SetOperation,
+)
 from vw.sqlite.core import SQL, Fragment, _RenderContext, _require_fragment
+
+_CLAUSE_ORDER = (
+    With,
+    Select,
+    From,
+    Where,
+    GroupBy,
+    Having,
+    _SetOperation,
+    OrderBy,
+    Limit,
+    Offset,
+)
 
 
 @dataclass(frozen=True, init=False)
@@ -18,19 +43,34 @@ class Query:
         object.__setattr__(self, "clauses", clauses)
 
     def render(self) -> SQL:
+        context = _RenderContext(params=[])
+        return SQL(query=self._render_in_context(context), params=tuple(context.params))
+
+    def _render_in_context(self, context: _RenderContext) -> str:
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
-        for clause_type in (From, Where, OrderBy, Limit, Offset):
+        for clause_type in _CLAUSE_ORDER:
+            if clause_type is _SetOperation:
+                continue
             if sum(isinstance(clause, clause_type) for clause in self.clauses) > 1:
                 raise ValueError(f"Query allows at most one {clause_type.__name__} clause")
+        if sum(isinstance(clause, _SetOperation) for clause in self.clauses) > 1:
+            raise ValueError("Query allows at most one set operation clause")
         has_limit = any(isinstance(clause, Limit) for clause in self.clauses)
         if not has_limit and any(isinstance(clause, Offset) for clause in self.clauses):
             raise ValueError("SQLite Offset requires Limit")
         if any(isinstance(clause, Join) for clause in self.clauses):
             raise ValueError("Join must be used inside a From clause")
-        context = _RenderContext(params=[])
-        order = {Select: 0, From: 1, Where: 2, OrderBy: 3, Limit: 4, Offset: 5}
-        indexed = sorted(enumerate(self.clauses), key=lambda item: (order.get(type(item[1]), 99), item[0]))
-        rendered = [clause._render(context) for _, clause in indexed]
-        return SQL(query=" ".join(rendered), params=tuple(context.params))
+        indexed = sorted(enumerate(self.clauses), key=lambda item: (_clause_order(item[1]), item[0]))
+        return " ".join(clause._render(context) for _, clause in indexed)
+
+    def _needs_parentheses_in_set_operation(self) -> bool:
+        return any(isinstance(clause, (With, _SetOperation, OrderBy, Limit, Offset)) for clause in self.clauses)
+
+
+def _clause_order(clause: Fragment) -> int:
+    for index, clause_type in enumerate(_CLAUSE_ORDER):
+        if isinstance(clause, clause_type):
+            return index
+    return len(_CLAUSE_ORDER)
