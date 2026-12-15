@@ -82,6 +82,26 @@ def normalize_conditions(
     return raw
 
 
+def validate_count(count: object, *, name: str, param_type: type[Any]) -> None:
+    if isinstance(count, bool):
+        raise TypeError(f"{name} count must be a non-negative integer or Param")
+    if isinstance(count, int):
+        if count < 0:
+            raise ValueError(f"{name} count must be non-negative")
+        return
+    if not isinstance(count, param_type):
+        raise TypeError(f"{name} count must be a non-negative integer or Param")
+
+
+def render_count(count: Any, context: Any) -> str:
+    """Render a validated non-negative count or bound parameter."""
+    if isinstance(count, bool):
+        raise TypeError("count must be a non-negative integer or Param")
+    if isinstance(count, int):
+        return str(count)
+    return count._render(context)
+
+
 def render_boolean_operand(context: Any, condition: Any, parent_precedence: int) -> str:
     rendered = condition._render(context)
     precedence = condition.__precedence__

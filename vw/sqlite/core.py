@@ -1,0 +1,71 @@
+"""Core SQLite SQL fragment primitives."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, ClassVar, Literal
+
+
+@dataclass(frozen=True)
+class SQL:
+    """Rendered SQL text and its bound parameters."""
+
+    query: str
+    params: tuple[Any, ...]
+
+
+@dataclass
+class _RenderContext:
+    params: list[Any]
+
+    def add_param(self, name: str, value: Any) -> str:
+        self.params.append(value)
+        return "?"
+
+
+class Fragment:
+    """A SQLite SQL fragment that can be rendered in a query context."""
+
+    __dialect__: ClassVar[Literal["sqlite"]] = "sqlite"
+    __precedence__: ClassVar[int | None] = None
+
+    def _render(self, context: _RenderContext) -> str:
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class Column(Fragment):
+    name: str
+
+    def _render(self, context: _RenderContext) -> str:
+        return _quote_identifier(self.name)
+
+
+@dataclass(frozen=True)
+class Table(Fragment):
+    name: str
+
+    def _render(self, context: _RenderContext) -> str:
+        return _quote_identifier(self.name)
+
+
+@dataclass(frozen=True)
+class Param(Fragment):
+    name: str
+    value: Any
+
+    def _render(self, context: _RenderContext) -> str:
+        return context.add_param(self.name, self.value)
+
+
+def _require_fragment(fragment: object, location: str) -> None:
+    if not isinstance(fragment, Fragment):
+        raise TypeError(f"{location} must be a SQLite fragment")
+
+
+def _quote_identifier(name: str) -> str:
+    parts = name.split(".")
+    if not name or any(not part for part in parts):
+        raise ValueError("Identifier must contain non-empty parts")
+    quote = '"'
+    return ".".join(quote + part.replace(quote, quote * 2) + quote for part in parts)

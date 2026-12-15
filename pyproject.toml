@@ -11,6 +11,9 @@ postgres = ["psycopg[binary]"]
 mysql = ["mysql-connector-python"]
 duckdb = ["duckdb"]
 snowflake = ["snowflake-connector-python"]
+sqlserver = ["pyodbc"]
+oracle = ["oracledb"]
+clickhouse = ["clickhouse-driver"]
 
 [dependency-groups]
 dev = [
