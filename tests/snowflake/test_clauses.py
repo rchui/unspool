@@ -55,11 +55,11 @@ def describe_order_by() -> None:
 
     def it_rejects_foreign_fragments() -> None:
         with pytest.raises(TypeError, match="Snowflake fragment"):
-            vw.OrderBy(cast(vw.Fragment, other.Column("id")))
+            vw.OrderBy(cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Asc(cast(vw.Fragment, other.Column("id")))
+            vw.Asc(cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Desc(cast(vw.Fragment, other.Column("id")))
+            vw.Desc(cast(vw.Expression, other.Column("id")))
 
 
 def describe_limit() -> None:
@@ -157,7 +157,7 @@ def describe_aliases() -> None:
         with pytest.raises(TypeError, match="must be a string"):
             vw.As(vw.Column("id"), cast(str, 1))
         with pytest.raises(TypeError, match="fragment"):
-            vw.As(cast(vw.Fragment, other.Column("id")), "user_id")
+            vw.As(cast(vw.Expression, other.Column("id")), "user_id")
         with pytest.raises(ValueError, match="cannot wrap"):
             vw.As(vw.As(vw.Column("id"), "a"), "b")
         with pytest.raises(ValueError, match="aliasable"):
@@ -229,9 +229,9 @@ def describe_joins() -> None:
                 kind="cross",
             )
         with pytest.raises(TypeError, match="Join condition"):
-            vw.Join(vw.Table("orders"), cast(vw.Fragment, other.Column("id")))
+            vw.Join(vw.Table("orders"), cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError, match="Join source"):
-            vw.Join(cast(vw.Fragment, other.Table("orders")), vw.Eq(vw.Column("a"), vw.Column("b")))
+            vw.Join(cast(vw.Expression, other.Table("orders")), vw.Eq(vw.Column("a"), vw.Column("b")))
 
     def it_rejects_non_join_extra_from_sources() -> None:
         with pytest.raises(TypeError, match="From join"):

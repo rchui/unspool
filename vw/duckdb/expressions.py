@@ -7,178 +7,412 @@ from dataclasses import dataclass
 from typing import ClassVar, cast
 
 from vw._args import (
+    ADDITIVE_PRECEDENCE,
     AND_PRECEDENCE,
+    COMPARISON_PRECEDENCE,
+    MULTIPLICATIVE_PRECEDENCE,
     NOT_PRECEDENCE,
     OR_PRECEDENCE,
+    RAW_PRECEDENCE,
+    normalize_arguments,
     normalize_conditions,
+    normalize_function_name,
     normalize_in_values,
+    render_binary,
     render_boolean_operand,
     render_not,
+    render_operand,
 )
-from vw.duckdb.core import Fragment, _RenderContext, _require_fragment
+from vw.duckdb.core import Expression, _RenderContext, _require_expression
 
 
 @dataclass(frozen=True)
-class Eq(Fragment):
-    left: Fragment
-    right: Fragment
+class Eq(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    right: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.left, "Eq.left")
-        _require_fragment(self.right, "Eq.right")
+        _require_expression(self.left, "Eq.left")
+        _require_expression(self.right, "Eq.right")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.left._render(context)} = {self.right._render(context)}"
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{left} = {right}"
 
 
 @dataclass(frozen=True)
-class Ne(Fragment):
-    left: Fragment
-    right: Fragment
+class Ne(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    right: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.left, "Ne.left")
-        _require_fragment(self.right, "Ne.right")
+        _require_expression(self.left, "Ne.left")
+        _require_expression(self.right, "Ne.right")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.left._render(context)} <> {self.right._render(context)}"
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{left} <> {right}"
 
 
 @dataclass(frozen=True)
-class Lt(Fragment):
-    left: Fragment
-    right: Fragment
+class Lt(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    right: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.left, "Lt.left")
-        _require_fragment(self.right, "Lt.right")
+        _require_expression(self.left, "Lt.left")
+        _require_expression(self.right, "Lt.right")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.left._render(context)} < {self.right._render(context)}"
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{left} < {right}"
 
 
 @dataclass(frozen=True)
-class Lte(Fragment):
-    left: Fragment
-    right: Fragment
+class Lte(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    right: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.left, "Lte.left")
-        _require_fragment(self.right, "Lte.right")
+        _require_expression(self.left, "Lte.left")
+        _require_expression(self.right, "Lte.right")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.left._render(context)} <= {self.right._render(context)}"
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{left} <= {right}"
 
 
 @dataclass(frozen=True)
-class Gt(Fragment):
-    left: Fragment
-    right: Fragment
+class Gt(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    right: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.left, "Gt.left")
-        _require_fragment(self.right, "Gt.right")
+        _require_expression(self.left, "Gt.left")
+        _require_expression(self.right, "Gt.right")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.left._render(context)} > {self.right._render(context)}"
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{left} > {right}"
 
 
 @dataclass(frozen=True)
-class Gte(Fragment):
-    left: Fragment
-    right: Fragment
+class Gte(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    right: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.left, "Gte.left")
-        _require_fragment(self.right, "Gte.right")
+        _require_expression(self.left, "Gte.left")
+        _require_expression(self.right, "Gte.right")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.left._render(context)} >= {self.right._render(context)}"
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
+        right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{left} >= {right}"
+
+
+@dataclass(frozen=True)
+class Like(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    expression: Expression
+    pattern: Expression
+    escape: Expression | None = None
+
+    def __post_init__(self) -> None:
+        _require_expression(self.expression, "Like expression")
+        _require_expression(self.pattern, "Like pattern")
+        if self.escape is not None:
+            _require_expression(self.escape, "Like escape")
+
+    def _render(self, context: _RenderContext) -> str:
+        expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
+        pattern = render_operand(context, self.pattern, COMPARISON_PRECEDENCE, wrap_equal=True)
+        rendered = f"{expression} LIKE {pattern}"
+        if self.escape is not None:
+            escape = render_operand(context, self.escape, COMPARISON_PRECEDENCE, wrap_equal=True)
+            rendered += f" ESCAPE {escape}"
+        return rendered
+
+
+@dataclass(frozen=True)
+class Between(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    expression: Expression
+    low: Expression
+    high: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.expression, "Between expression")
+        _require_expression(self.low, "Between low")
+        _require_expression(self.high, "Between high")
+
+    def _render(self, context: _RenderContext) -> str:
+        expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
+        low = render_operand(context, self.low, COMPARISON_PRECEDENCE, wrap_equal=True)
+        high = render_operand(context, self.high, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{expression} BETWEEN {low} AND {high}"
 
 
 @dataclass(frozen=True, init=False)
-class In(Fragment):
-    left: Fragment
-    values: tuple[Fragment, ...]
+class In(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    left: Expression
+    values: tuple[Expression, ...]
 
     def __init__(
         self,
-        left: Fragment,
-        *items: Fragment | Iterable[Fragment],
-        values: Fragment | Iterable[Fragment] | None = None,
+        left: Expression,
+        *items: Expression | Iterable[Expression],
+        values: Expression | Iterable[Expression] | None = None,
     ) -> None:
         raw = normalize_in_values(
             left,
             items,
             values,
             dialect="DuckDB",
-            fragment_type=Fragment,
-            require=_require_fragment,
+            fragment_type=Expression,
+            require=_require_expression,
         )
         object.__setattr__(self, "left", left)
-        object.__setattr__(self, "values", cast(tuple[Fragment, ...], raw))
+        object.__setattr__(self, "values", cast(tuple[Expression, ...], raw))
 
     def _render(self, context: _RenderContext) -> str:
+        left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         values = ", ".join(value._render(context) for value in self.values)
-        return f"{self.left._render(context)} IN ({values})"
+        return f"{left} IN ({values})"
 
 
 @dataclass(frozen=True)
-class IsNull(Fragment):
-    expression: Fragment
+class IsNull(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    expression: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.expression, "IsNull expression")
+        _require_expression(self.expression, "IsNull expression")
 
     def _render(self, context: _RenderContext) -> str:
-        return f"{self.expression._render(context)} IS NULL"
+        expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{expression} IS NULL"
+
+
+@dataclass(frozen=True)
+class IsNotNull(Expression):
+    __precedence__: ClassVar[int | None] = COMPARISON_PRECEDENCE
+    expression: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.expression, "IsNotNull expression")
+
+    def _render(self, context: _RenderContext) -> str:
+        expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
+        return f"{expression} IS NOT NULL"
+
+
+@dataclass(frozen=True)
+class Add(Expression):
+    __precedence__: ClassVar[int | None] = ADDITIVE_PRECEDENCE
+    left: Expression
+    right: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.left, "Add.left")
+        _require_expression(self.right, "Add.right")
+
+    def _render(self, context: _RenderContext) -> str:
+        return render_binary(
+            context,
+            self.left,
+            self.right,
+            "+",
+            ADDITIVE_PRECEDENCE,
+        )
+
+
+@dataclass(frozen=True)
+class Subtract(Expression):
+    __precedence__: ClassVar[int | None] = ADDITIVE_PRECEDENCE
+    left: Expression
+    right: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.left, "Subtract.left")
+        _require_expression(self.right, "Subtract.right")
+
+    def _render(self, context: _RenderContext) -> str:
+        return render_binary(
+            context,
+            self.left,
+            self.right,
+            "-",
+            ADDITIVE_PRECEDENCE,
+        )
+
+
+@dataclass(frozen=True)
+class Multiply(Expression):
+    __precedence__: ClassVar[int | None] = MULTIPLICATIVE_PRECEDENCE
+    left: Expression
+    right: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.left, "Multiply.left")
+        _require_expression(self.right, "Multiply.right")
+
+    def _render(self, context: _RenderContext) -> str:
+        return render_binary(
+            context,
+            self.left,
+            self.right,
+            "*",
+            MULTIPLICATIVE_PRECEDENCE,
+        )
+
+
+@dataclass(frozen=True)
+class Divide(Expression):
+    __precedence__: ClassVar[int | None] = MULTIPLICATIVE_PRECEDENCE
+    left: Expression
+    right: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.left, "Divide.left")
+        _require_expression(self.right, "Divide.right")
+
+    def _render(self, context: _RenderContext) -> str:
+        return render_binary(
+            context,
+            self.left,
+            self.right,
+            "/",
+            MULTIPLICATIVE_PRECEDENCE,
+        )
+
+
+@dataclass(frozen=True)
+class Modulo(Expression):
+    __precedence__: ClassVar[int | None] = MULTIPLICATIVE_PRECEDENCE
+    left: Expression
+    right: Expression
+
+    def __post_init__(self) -> None:
+        _require_expression(self.left, "Modulo.left")
+        _require_expression(self.right, "Modulo.right")
+
+    def _render(self, context: _RenderContext) -> str:
+        return render_binary(
+            context,
+            self.left,
+            self.right,
+            "%",
+            MULTIPLICATIVE_PRECEDENCE,
+        )
+
+
+@dataclass(frozen=True)
+class Raw(Expression):
+    """Escape hatch for raw SQL text that cannot be expressed with fragments.
+
+    Raw SQL is parenthesized when composed through precedence-aware operand
+    slots so that its internal structure cannot silently change the surrounding
+    expression's precedence. In direct list slots such as Function arguments
+    or individual In values it is rendered verbatim, so callers must ensure a
+    Raw value represents exactly one argument or value; use separate fragments
+    rather than raw commas for multiple items.
+    """
+
+    __precedence__: ClassVar[int | None] = RAW_PRECEDENCE
+    sql: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.sql, str):
+            raise TypeError("Raw sql must be a string")
+        if not self.sql.strip():
+            raise ValueError("Raw sql must not be empty")
+
+    def _render(self, context: _RenderContext) -> str:
+        return self.sql
 
 
 @dataclass(frozen=True, init=False)
-class And(Fragment):
-    __precedence__: ClassVar[int | None] = AND_PRECEDENCE
-    conditions: tuple[Fragment, ...]
+class Function(Expression):
+    """A SQL function call with bound fragment arguments."""
 
-    def __init__(self, *conditions: Fragment | Iterable[Fragment]) -> None:
+    name: str
+    arguments: tuple[Expression, ...]
+
+    def __init__(self, name: str, *arguments: Expression | Iterable[Expression]) -> None:
+        validated_name = normalize_function_name(name, dialect="DuckDB")
+        raw = normalize_arguments(
+            arguments,
+            name="Function",
+            dialect="DuckDB",
+            fragment_type=Expression,
+            require=_require_expression,
+        )
+        object.__setattr__(self, "name", validated_name)
+        object.__setattr__(self, "arguments", cast(tuple[Expression, ...], raw))
+
+    def _render(self, context: _RenderContext) -> str:
+        arguments = ", ".join(argument._render(context) for argument in self.arguments)
+        return f"{self.name}({arguments})"
+
+
+@dataclass(frozen=True, init=False)
+class And(Expression):
+    __precedence__: ClassVar[int | None] = AND_PRECEDENCE
+    conditions: tuple[Expression, ...]
+
+    def __init__(self, *conditions: Expression | Iterable[Expression]) -> None:
         raw = normalize_conditions(
             conditions,
             name="And",
             dialect="DuckDB",
-            fragment_type=Fragment,
-            require=_require_fragment,
+            fragment_type=Expression,
+            require=_require_expression,
         )
-        object.__setattr__(self, "conditions", cast(tuple[Fragment, ...], raw))
+        object.__setattr__(self, "conditions", cast(tuple[Expression, ...], raw))
 
     def _render(self, context: _RenderContext) -> str:
         return " AND ".join(render_boolean_operand(context, condition, AND_PRECEDENCE) for condition in self.conditions)
 
 
 @dataclass(frozen=True, init=False)
-class Or(Fragment):
+class Or(Expression):
     __precedence__: ClassVar[int | None] = OR_PRECEDENCE
-    conditions: tuple[Fragment, ...]
+    conditions: tuple[Expression, ...]
 
-    def __init__(self, *conditions: Fragment | Iterable[Fragment]) -> None:
+    def __init__(self, *conditions: Expression | Iterable[Expression]) -> None:
         raw = normalize_conditions(
             conditions,
             name="Or",
             dialect="DuckDB",
-            fragment_type=Fragment,
-            require=_require_fragment,
+            fragment_type=Expression,
+            require=_require_expression,
         )
-        object.__setattr__(self, "conditions", cast(tuple[Fragment, ...], raw))
+        object.__setattr__(self, "conditions", cast(tuple[Expression, ...], raw))
 
     def _render(self, context: _RenderContext) -> str:
         return " OR ".join(render_boolean_operand(context, condition, OR_PRECEDENCE) for condition in self.conditions)
 
 
 @dataclass(frozen=True)
-class Not(Fragment):
+class Not(Expression):
     __precedence__: ClassVar[int | None] = NOT_PRECEDENCE
-    condition: Fragment
+    condition: Expression
 
     def __post_init__(self) -> None:
-        _require_fragment(self.condition, "Not condition")
+        _require_expression(self.condition, "Not condition")
 
     def _render(self, context: _RenderContext) -> str:
         return render_not(context, self.condition)

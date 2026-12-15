@@ -36,17 +36,17 @@ def describe_query_composition() -> None:
 
     def it_rejects_fragments_from_another_dialect() -> None:
         with pytest.raises(TypeError, match="must be a"):
-            vw.Query(cast(vw.Fragment, other.Select(other.Column("id"))))
+            vw.Query(cast(vw.Expression, other.Select(other.Column("id"))))
 
     def it_rejects_foreign_fragments_inside_composite_nodes() -> None:
         with pytest.raises(TypeError, match="ClickHouse fragment"):
-            vw.Select(cast(vw.Fragment, other.Column("id")))
+            vw.Select(cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Eq(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.Eq(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.From(cast(vw.Fragment, other.Table("users")))
+            vw.From(cast(vw.Expression, other.Table("users")))
         with pytest.raises(TypeError):
-            vw.Where(cast(vw.Fragment, other.Eq(other.Column("id"), other.Param("id", 1))))
+            vw.Where(cast(vw.Expression, other.Eq(other.Column("id"), other.Param("id", 1))))
 
 
 def describe_query() -> None:

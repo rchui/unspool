@@ -1,13 +1,22 @@
-"""Shared argument normalization and boolean rendering mechanics."""
+"""Shared argument normalization and expression rendering mechanics."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Set
 from typing import Any
 
+RAW_PRECEDENCE = 0
 OR_PRECEDENCE = 1
 AND_PRECEDENCE = 2
 NOT_PRECEDENCE = 3
+COMPARISON_PRECEDENCE = 4
+ADDITIVE_PRECEDENCE = 5
+MULTIPLICATIVE_PRECEDENCE = 6
+
+# Intentionally accepts simple unquoted, optionally schema-qualified names.
+# Dialects with wider identifier rules can still use Raw for exotic names.
+_FUNCTION_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_$#]*(?:\.[A-Za-z_][A-Za-z0-9_$#]*)*")
 
 
 def _require_ordered(value: object, *, name: str) -> None:
@@ -102,10 +111,46 @@ def render_count(count: Any, context: Any) -> str:
     return count._render(context)
 
 
+def normalize_arguments(
+    arguments: tuple[object, ...],
+    *,
+    name: str,
+    dialect: str,
+    fragment_type: type[Any],
+    require: Callable[[object, str], None],
+) -> tuple[object, ...]:
+    if len(arguments) == 1 and not isinstance(arguments[0], fragment_type):
+        source: object = arguments[0]
+        if isinstance(source, (str, bytes)):
+            raise TypeError(f"{name} arguments must be {dialect} fragments or an ordered iterable of them")
+        if isinstance(source, Iterable):
+            _require_ordered(source, name=f"{name} arguments")
+            raw = tuple(source)
+        else:
+            raw = arguments
+    else:
+        raw = arguments
+
+    for argument in raw:
+        require(argument, f"{name} argument")
+    return raw
+
+
+def normalize_function_name(name: object, *, dialect: str) -> str:
+    """Validate a simple unquoted, optionally schema-qualified function name."""
+    if not isinstance(name, str):
+        raise TypeError("Function name must be a string")
+    if not _FUNCTION_NAME.fullmatch(name):
+        raise ValueError(f"Function name must be a valid SQL function identifier for {dialect}")
+    return name
+
+
 def render_boolean_operand(context: Any, condition: Any, parent_precedence: int) -> str:
     rendered = condition._render(context)
     precedence = condition.__precedence__
-    if precedence is not None and precedence != NOT_PRECEDENCE and precedence != parent_precedence:
+    if precedence is None or precedence >= COMPARISON_PRECEDENCE or precedence == NOT_PRECEDENCE:
+        return rendered
+    if precedence != parent_precedence:
         return f"({rendered})"
     return rendered
 
@@ -113,6 +158,40 @@ def render_boolean_operand(context: Any, condition: Any, parent_precedence: int)
 def render_not(context: Any, condition: Any) -> str:
     rendered = condition._render(context)
     precedence = condition.__precedence__
-    if precedence is not None and precedence != NOT_PRECEDENCE:
+    if precedence is not None and precedence < NOT_PRECEDENCE:
         return f"NOT ({rendered})"
     return f"NOT {rendered}"
+
+
+def render_operand(
+    context: Any,
+    expression: Any,
+    parent_precedence: int,
+    *,
+    wrap_equal: bool = False,
+) -> str:
+    rendered = expression._render(context)
+    precedence = expression.__precedence__
+    if precedence is None:
+        return rendered
+    if precedence < parent_precedence or (wrap_equal and precedence == parent_precedence):
+        return f"({rendered})"
+    return rendered
+
+
+def render_binary(
+    context: Any,
+    left: Any,
+    right: Any,
+    operator: str,
+    precedence: int,
+) -> str:
+    """Render a binary arithmetic operator, left-associative in every dialect.
+
+    Same-precedence left children stay unwrapped to preserve natural chains,
+    while same-precedence right children are wrapped to preserve explicit
+    right-hand grouping.
+    """
+    left_sql = render_operand(context, left, precedence)
+    right_sql = render_operand(context, right, precedence, wrap_equal=True)
+    return f"{left_sql} {operator} {right_sql}"

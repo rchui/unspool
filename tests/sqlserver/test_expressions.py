@@ -120,36 +120,295 @@ def describe_expressions() -> None:
 
     def it_rejects_unordered_or_invalid_in_and_combinator_inputs() -> None:
         with pytest.raises(TypeError, match="ordered"):
-            vw.In(vw.Column("id"), cast(vw.Fragment, {vw.Param("id", 1)}))
+            vw.In(vw.Column("id"), cast(vw.Expression, {vw.Param("id", 1)}))
         with pytest.raises(TypeError, match="ordered"):
-            vw.And(cast(vw.Fragment, {vw.IsNull(vw.Column("deleted_at"))}))
+            vw.And(cast(vw.Expression, {vw.IsNull(vw.Column("deleted_at"))}))
         with pytest.raises(TypeError, match="In values must be"):
-            vw.In(vw.Column("id"), values=cast(vw.Fragment, "ab"))
+            vw.In(vw.Column("id"), values=cast(vw.Expression, "ab"))
         with pytest.raises(TypeError, match="In values must be"):
-            vw.In(vw.Column("id"), values=cast(vw.Fragment, 5))
+            vw.In(vw.Column("id"), values=cast(vw.Expression, 5))
         with pytest.raises(TypeError, match="And conditions must be"):
-            vw.And(cast(vw.Fragment, "ab"))
+            vw.And(cast(vw.Expression, "ab"))
 
     def it_rejects_foreign_fragments_in_expressions() -> None:
         with pytest.raises(TypeError):
-            vw.Ne(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.Ne(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Lt(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.Lt(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Lte(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.Lte(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Gt(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.Gt(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Gte(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.Gte(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.And(cast(vw.Fragment, other.Column("id")))
+            vw.And(cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Or(cast(vw.Fragment, other.Column("id")))
+            vw.Or(cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Not(cast(vw.Fragment, other.Column("id")))
+            vw.Not(cast(vw.Expression, other.Column("id")))
         with pytest.raises(TypeError):
-            vw.In(cast(vw.Fragment, other.Column("id")), vw.Param("id", 1))
+            vw.In(cast(vw.Expression, other.Column("id")), vw.Param("id", 1))
         with pytest.raises(TypeError):
-            vw.In(vw.Column("id"), cast(vw.Fragment, other.Param("id", 1)))
+            vw.In(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.IsNull(cast(vw.Fragment, other.Column("id")))
+            vw.IsNull(cast(vw.Expression, other.Column("id")))
+
+    def it_renders_like_and_is_not_null_predicates() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("users")),
+            vw.Where(
+                vw.And(
+                    vw.Like(vw.Column("email"), vw.Param("pattern", "%@example.com")),
+                    vw.IsNotNull(vw.Column("email")),
+                )
+            ),
+        ).render()
+
+        assert result.query == "SELECT [id] FROM [users] WHERE [email] LIKE ? AND [email] IS NOT NULL"
+        assert result.params == ("%@example.com",)
+
+        escaped = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(
+                vw.Like(
+                    vw.Column("name"),
+                    vw.Param("pattern", "a!_%"),
+                    escape=vw.Param("escape", "!"),
+                )
+            ),
+        ).render()
+        assert escaped.query == "SELECT [id] WHERE [name] LIKE ? ESCAPE ?"
+        assert escaped.params == ("a!_%", "!")
+
+    def it_renders_between_predicates() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("users")),
+            vw.Where(
+                vw.Between(
+                    vw.Column("age"),
+                    vw.Param("min_age", 18),
+                    vw.Param("max_age", 65),
+                )
+            ),
+        ).render()
+
+        assert result.query == "SELECT [id] FROM [users] WHERE [age] BETWEEN ? AND ?"
+        assert result.params == (18, 65)
+
+    def it_renders_arithmetic_with_precedence() -> None:
+        result = vw.Query(
+            vw.Select(
+                vw.As(vw.Add(vw.Column("price"), vw.Multiply(vw.Column("qty"), vw.Param("discount", 2))), "total"),
+                vw.As(vw.Multiply(vw.Add(vw.Column("a"), vw.Param("b", 1)), vw.Param("c_group", 2)), "grouped"),
+                vw.As(vw.Subtract(vw.Column("a"), vw.Add(vw.Column("b"), vw.Param("c_diff", 1))), "difference"),
+                vw.As(vw.Divide(vw.Column("a"), vw.Multiply(vw.Column("b"), vw.Param("c_quot", 2))), "quotient"),
+                vw.As(vw.Modulo(vw.Column("a"), vw.Param("c_mod", 3)), "remainder"),
+            ),
+            vw.From(vw.Table("orders")),
+            vw.Where(
+                vw.Eq(
+                    vw.Add(vw.Column("price"), vw.Column("tax")),
+                    vw.Param("total", 10),
+                )
+            ),
+        ).render()
+
+        assert (
+            result.query
+            == "SELECT [price] + [qty] * ? AS [total], ([a] + ?) * ? AS [grouped], [a] - ([b] + ?) AS [difference], [a] / ([b] * ?) AS [quotient], [a] % ? AS [remainder] FROM [orders] WHERE [price] + [tax] = ?"
+        )
+        assert result.params == (2, 1, 2, 1, 2, 3, 10)
+
+        chained = vw.Query(
+            vw.Select(vw.Subtract(vw.Subtract(vw.Column("a"), vw.Column("b")), vw.Column("c"))),
+        ).render()
+        assert chained.query == "SELECT [a] - [b] - [c]"
+
+        aliased = vw.Query(
+            vw.Select(vw.Divide(vw.Multiply(vw.Column("a"), vw.Column("b")), vw.Column("c"))),
+        ).render()
+        assert aliased.query == "SELECT [a] * [b] / [c]"
+
+        grouped_right = vw.Query(
+            vw.Select(
+                vw.Add(vw.Column("a"), vw.Add(vw.Column("b"), vw.Column("c"))),
+                vw.Multiply(vw.Column("a"), vw.Multiply(vw.Column("b"), vw.Column("c"))),
+            )
+        ).render()
+        assert grouped_right.query == "SELECT [a] + ([b] + [c]), [a] * ([b] * [c])"
+
+    def it_wraps_equal_precedence_predicates() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(
+                vw.And(
+                    vw.IsNull(vw.Eq(vw.Column("a"), vw.Param("b", 1))),
+                    vw.Eq(
+                        vw.Between(
+                            vw.Column("c"),
+                            vw.Param("low", 2),
+                            vw.Param("high", 3),
+                        ),
+                        vw.Param("z", 4),
+                    ),
+                )
+            ),
+        ).render()
+
+        assert result.query == "SELECT [id] WHERE ([a] = ?) IS NULL AND ([c] BETWEEN ? AND ?) = ?"
+        assert result.params == (1, 2, 3, 4)
+
+    def it_renders_raw_sql_and_function_calls() -> None:
+        result = vw.Query(
+            vw.Select(
+                vw.Raw("CURRENT_TIMESTAMP"),
+                vw.As(
+                    vw.Function("coalesce", vw.Column("nickname"), vw.Param("fallback", "anon")),
+                    "name",
+                ),
+                vw.As(vw.Function("lower", vw.Column("email")), "email"),
+                vw.As(vw.Function("now"), "called_at"),
+            )
+        ).render()
+
+        assert (
+            result.query
+            == "SELECT CURRENT_TIMESTAMP, coalesce([nickname], ?) AS [name], lower([email]) AS [email], now() AS [called_at]"
+        )
+        assert result.params == ("anon",)
+
+        raw_arithmetic = vw.Query(
+            vw.Select(vw.Multiply(vw.Raw("1 + 2"), vw.Param("x", 3))),
+        ).render()
+        assert raw_arithmetic.query == "SELECT (1 + 2) * ?"
+        assert raw_arithmetic.params == (3,)
+
+    def it_validates_raw_and_function_fragments() -> None:
+        with pytest.raises(ValueError, match="Raw sql must not be empty"):
+            vw.Raw(" ")
+        with pytest.raises(TypeError, match="Raw sql must be a string"):
+            vw.Raw(cast(str, 1))
+        with pytest.raises(ValueError, match="valid SQL function identifier"):
+            vw.Function("bad name")
+        with pytest.raises(ValueError, match="valid SQL function identifier"):
+            vw.Function("lower; DROP TABLE users")
+        with pytest.raises(TypeError, match="Function name must be a string"):
+            vw.Function(cast(str, 1))
+
+    def it_rejects_foreign_fragments_in_new_expressions() -> None:
+        with pytest.raises(TypeError):
+            vw.Like(vw.Column("email"), cast(vw.Expression, other.Param("pattern", "%")))
+        with pytest.raises(TypeError):
+            vw.Like(vw.Column("email"), vw.Param("pattern", "%"), escape=cast(vw.Expression, other.Raw("'!'")))
+        with pytest.raises(TypeError):
+            vw.Between(vw.Column("age"), vw.Param("low", 1), cast(vw.Expression, other.Param("high", 2)))
+        with pytest.raises(TypeError):
+            vw.IsNotNull(cast(vw.Expression, other.Column("email")))
+        with pytest.raises(TypeError):
+            vw.Add(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+        with pytest.raises(TypeError):
+            vw.Subtract(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+        with pytest.raises(TypeError):
+            vw.Multiply(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+        with pytest.raises(TypeError):
+            vw.Divide(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+        with pytest.raises(TypeError):
+            vw.Function("lower", cast(vw.Expression, other.Column("email")))
+
+    def it_covers_additional_precedence_and_composition_cases() -> None:
+        not_query = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(
+                vw.And(
+                    vw.Not(vw.Like(vw.Column("name"), vw.Param("pattern", "a%"))),
+                    vw.Not(
+                        vw.Between(
+                            vw.Column("age"),
+                            vw.Param("lo", 1),
+                            vw.Param("hi", 9),
+                        )
+                    ),
+                    vw.Not(
+                        vw.In(
+                            vw.Column("id"),
+                            vw.Param("id1", 1),
+                            vw.Param("id2", 2),
+                        )
+                    ),
+                    vw.Not(vw.IsNotNull(vw.Column("email"))),
+                )
+            ),
+        ).render()
+        assert (
+            not_query.query
+            == "SELECT [id] WHERE NOT [name] LIKE ? AND NOT [age] BETWEEN ? AND ? AND NOT [id] IN (?, ?) AND NOT [email] IS NOT NULL"
+        )
+        assert not_query.params == ("a%", 1, 9, 1, 2)
+
+        raw_bool = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(
+                vw.And(
+                    vw.Raw("x > 1"),
+                    vw.Or(
+                        vw.Raw("y < 2"),
+                        vw.Eq(vw.Column("z"), vw.Param("z", 3)),
+                    ),
+                )
+            ),
+        ).render()
+        assert raw_bool.query == "SELECT [id] WHERE (x > 1) AND ((y < 2) OR [z] = ?)"
+        assert raw_bool.params == (3,)
+
+        arithmetic_bool = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.Where(
+                vw.And(
+                    vw.Gt(
+                        vw.Add(vw.Column("price"), vw.Column("tax")),
+                        vw.Param("total", 10),
+                    ),
+                    vw.Or(
+                        vw.Lt(
+                            vw.Multiply(vw.Column("qty"), vw.Param("rate", 2)),
+                            vw.Param("threshold", 5),
+                        ),
+                        vw.IsNull(vw.Column("discount")),
+                    ),
+                )
+            ),
+        ).render()
+        assert (
+            arithmetic_bool.query == "SELECT [id] WHERE [price] + [tax] > ? AND ([qty] * ? < ? OR [discount] IS NULL)"
+        )
+        assert arithmetic_bool.params == (10, 2, 5)
+
+        function_iter = vw.Query(
+            vw.Select(
+                vw.As(
+                    vw.Function(
+                        "coalesce",
+                        [vw.Column("nickname"), vw.Param("fallback", "anon")],
+                    ),
+                    "name",
+                )
+            )
+        ).render()
+        assert function_iter.query == "SELECT coalesce([nickname], ?) AS [name]"
+        assert function_iter.params == ("anon",)
+
+        function_name = vw.Query(vw.Select(vw.Function("my$func#1", vw.Column("x")))).render()
+        assert function_name.query == "SELECT my$func#1([x])"
+
+    def it_rejects_clause_fragments_in_expressions() -> None:
+        with pytest.raises(TypeError):
+            vw.Add(cast(vw.Expression, vw.As(vw.Column("a"), "x")), vw.Column("b"))
+        with pytest.raises(TypeError):
+            vw.Function("lower", cast(vw.Expression, vw.Select(vw.Column("a"))))
+        with pytest.raises(TypeError):
+            vw.Like(vw.Column("email"), cast(vw.Expression, vw.From(vw.Table("users"))))
+        with pytest.raises(TypeError):
+            vw.And(cast(vw.Expression, vw.Where(vw.Eq(vw.Column("a"), vw.Param("x", 1)))))
