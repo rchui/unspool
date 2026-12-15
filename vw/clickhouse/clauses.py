@@ -6,8 +6,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from vw._args import render_count, validate_count
-from vw.clickhouse.core import Fragment, Param, _RenderContext, _require_fragment
+from vw._args import normalize_join_columns, render_count, resolve_join_condition, validate_count
+from vw.clickhouse.core import Column, Fragment, Param, _RenderContext, _require_fragment
 
 if TYPE_CHECKING:
     from vw.clickhouse.query import Query
@@ -68,6 +68,8 @@ class As(Fragment):
                 Join,
                 With,
                 _SetOperation,
+                Using,
+                On,
             ),
         ):
             raise ValueError("As expression must be an aliasable expression")
@@ -75,6 +77,19 @@ class As(Fragment):
 
     def _render(self, context: _RenderContext) -> str:
         return f"{self.expression._render(context)} AS {_quote_alias(self.alias)}"
+
+
+@dataclass(frozen=True)
+class On(Fragment):
+    condition: Fragment
+
+    def __post_init__(self) -> None:
+        _require_fragment(self.condition, "On condition")
+        if isinstance(self.condition, (On, Using)):
+            raise ValueError("On condition must not be an On or Using fragment")
+
+    def _render(self, context: _RenderContext) -> str:
+        return "ON " + self.condition._render(context)
 
 
 _JOIN_PREFIXES = {
@@ -95,63 +110,188 @@ _JOIN_PREFIXES = {
     "FULL OUTER JOIN": "FULL JOIN",
     "CROSS": "CROSS JOIN",
     "CROSS JOIN": "CROSS JOIN",
+    "NATURAL": "NATURAL JOIN",
+    "NATURAL JOIN": "NATURAL JOIN",
+    "NATURAL INNER": "NATURAL JOIN",
+    "NATURAL INNER JOIN": "NATURAL JOIN",
+    "NATURAL LEFT": "NATURAL LEFT JOIN",
+    "NATURAL LEFT JOIN": "NATURAL LEFT JOIN",
+    "NATURAL LEFT OUTER": "NATURAL LEFT JOIN",
+    "NATURAL LEFT OUTER JOIN": "NATURAL LEFT JOIN",
+    "NATURAL RIGHT": "NATURAL RIGHT JOIN",
+    "NATURAL RIGHT JOIN": "NATURAL RIGHT JOIN",
+    "NATURAL RIGHT OUTER": "NATURAL RIGHT JOIN",
+    "NATURAL RIGHT OUTER JOIN": "NATURAL RIGHT JOIN",
+    "NATURAL FULL": "NATURAL FULL JOIN",
+    "NATURAL FULL JOIN": "NATURAL FULL JOIN",
+    "NATURAL FULL OUTER": "NATURAL FULL JOIN",
+    "NATURAL FULL OUTER JOIN": "NATURAL FULL JOIN",
 }
+
+
+@dataclass(frozen=True, init=False)
+class Using(Fragment):
+    columns: tuple[Column, ...]
+
+    def __init__(self, *items: Fragment | Iterable[Fragment], columns: object | None = None) -> None:
+        if columns is not None:
+            if items:
+                raise TypeError("Using accepts columns either positionally or by keyword, not both")
+            source: object = columns
+        elif len(items) == 1 and not isinstance(items[0], Column):
+            source = items[0]
+        else:
+            source = items
+        raw = normalize_join_columns(
+            source,
+            name="Using",
+            dialect="ClickHouse",
+            fragment_type=Fragment,
+            require=_require_using_column,
+        )
+        object.__setattr__(self, "columns", cast(tuple[Column, ...], raw))
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = ", ".join(column._render(context) for column in self.columns)
+        return f"USING ({rendered})"
 
 
 @dataclass(frozen=True, init=False)
 class Join(Fragment):
     source: Fragment
     on: Fragment | None
+    using: tuple[Column, ...]
     kind: str
 
-    def __init__(self, source: Fragment, on: Fragment | None = None, kind: str = "INNER") -> None:
+    def __init__(
+        self,
+        source: Fragment,
+        on: Fragment | None = None,
+        kind: str = "INNER",
+        *,
+        using: Using | Fragment | Iterable[Fragment] | None = None,
+    ) -> None:
         _require_fragment(source, "Join source")
-        if not isinstance(kind, str):
-            raise TypeError("Join kind must be a string")
-        normalized = " ".join(kind.strip().upper().split())
-        if normalized not in _JOIN_PREFIXES:
-            raise ValueError(f"Unsupported Join kind: {kind}")
-        if normalized in ("CROSS", "CROSS JOIN"):
-            if on is not None:
-                raise ValueError("Cross Join does not accept an ON condition")
-        else:
-            if on is None:
-                raise ValueError("Join requires an ON condition")
-            _require_fragment(on, "Join condition")
+        _require_source(source, "Join source")
+        normalized, resolved_on, using_columns = resolve_join_condition(
+            on=on,
+            kind=kind,
+            using=using,
+            prefixes=_JOIN_PREFIXES,
+            dialect="ClickHouse",
+            fragment_type=Fragment,
+            on_type=On,
+            using_type=Using,
+            require_fragment=_require_fragment,
+            require_using_column=_require_using_column,
+        )
         object.__setattr__(self, "source", source)
-        object.__setattr__(self, "on", on)
+        object.__setattr__(self, "on", resolved_on)
+        object.__setattr__(self, "using", using_columns)
         object.__setattr__(self, "kind", normalized)
 
     def _render(self, context: _RenderContext) -> str:
         rendered = f"{_JOIN_PREFIXES[self.kind]} {self.source._render(context)}"
         if self.on is not None:
             rendered += " ON " + self.on._render(context)
+        elif self.using:
+            columns = ", ".join(column._render(context) for column in self.using)
+            rendered += f" USING ({columns})"
         return rendered
 
 
 class InnerJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="INNER")
+    def __init__(
+        self,
+        source: Fragment,
+        on: Fragment | None = None,
+        *,
+        using: Using | Fragment | Iterable[Fragment] | None = None,
+    ) -> None:
+        super().__init__(source, on, kind="INNER", using=using)
 
 
 class LeftJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="LEFT")
+    def __init__(
+        self,
+        source: Fragment,
+        on: Fragment | None = None,
+        *,
+        using: Using | Fragment | Iterable[Fragment] | None = None,
+    ) -> None:
+        super().__init__(source, on, kind="LEFT", using=using)
 
 
 class RightJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="RIGHT")
+    def __init__(
+        self,
+        source: Fragment,
+        on: Fragment | None = None,
+        *,
+        using: Using | Fragment | Iterable[Fragment] | None = None,
+    ) -> None:
+        super().__init__(source, on, kind="RIGHT", using=using)
 
 
 class FullJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="FULL")
+    def __init__(
+        self,
+        source: Fragment,
+        on: Fragment | None = None,
+        *,
+        using: Using | Fragment | Iterable[Fragment] | None = None,
+    ) -> None:
+        super().__init__(source, on, kind="FULL", using=using)
 
 
 class CrossJoin(Join):
     def __init__(self, source: Fragment) -> None:
         super().__init__(source, kind="CROSS")
+
+
+class NaturalJoin(Join):
+    def __init__(self, source: Fragment, kind: str = "NATURAL") -> None:
+        if not isinstance(kind, str):
+            raise TypeError("Join kind must be a string")
+        normalized = " ".join(kind.strip().upper().split())
+        if not normalized.startswith("NATURAL"):
+            normalized = f"NATURAL {normalized}"
+        super().__init__(source, kind=normalized)
+
+
+class NaturalInnerJoin(NaturalJoin):
+    def __init__(self, source: Fragment) -> None:
+        super().__init__(source, kind="NATURAL INNER")
+
+
+class NaturalLeftJoin(NaturalJoin):
+    def __init__(self, source: Fragment) -> None:
+        super().__init__(source, kind="NATURAL LEFT")
+
+
+class NaturalRightJoin(NaturalJoin):
+    def __init__(self, source: Fragment) -> None:
+        super().__init__(source, kind="NATURAL RIGHT")
+
+
+class NaturalFullJoin(NaturalJoin):
+    def __init__(self, source: Fragment) -> None:
+        super().__init__(source, kind="NATURAL FULL")
+
+
+def _require_using_column(column: object, location: str) -> None:
+    if not isinstance(column, Column):
+        raise TypeError(f"{location} must be a ClickHouse Column fragment")
+    if "." in column.name:
+        raise ValueError(f"{location} must be unqualified: {column.name}")
+
+
+def _require_source(fragment: object, location: str) -> None:
+    if isinstance(
+        fragment,
+        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Using),
+    ):
+        raise ValueError(f"{location} must be a table or alias expression")
 
 
 @dataclass(frozen=True, init=False)
@@ -161,6 +301,7 @@ class From(Fragment):
 
     def __init__(self, source: Fragment, *joins: Join) -> None:
         _require_fragment(source, "From source")
+        _require_source(source, "From source")
         for join in joins:
             if not isinstance(join, Join):
                 raise TypeError("From join must be a ClickHouse Join fragment")

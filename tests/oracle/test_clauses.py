@@ -429,3 +429,49 @@ def describe_ctes() -> None:
             vw.With(("", base))
         with pytest.raises(TypeError, match="recursive"):
             vw.With(("x", base), recursive=cast(bool, 1))
+
+
+def describe_join_using_and_natural() -> None:
+    def it_renders_using_and_natural_joins() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(
+                vw.Table("users"),
+                vw.Join(vw.Table("orders"), vw.Using(vw.Column("user_id"))),
+                vw.NaturalLeftJoin(vw.Table("payments")),
+            ),
+        ).render()
+
+        assert result.query == 'SELECT "ID" FROM "USERS" JOIN "ORDERS" USING ("USER_ID") NATURAL LEFT JOIN "PAYMENTS"'
+
+    def it_validates_using_and_natural_conditions() -> None:
+        with pytest.raises(ValueError, match="both ON and USING"):
+            vw.Join(
+                vw.Table("orders"),
+                vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))),
+                using=vw.Using(vw.Column("id")),
+            )
+        with pytest.raises(ValueError, match="does not accept an ON condition"):
+            vw.Join(
+                vw.Table("orders"),
+                vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))),
+                kind="natural",
+            )
+        with pytest.raises(ValueError, match="inside a Join clause"):
+            vw.Query(vw.Select(vw.Column("id")), vw.Using(vw.Column("id"))).render()
+
+    def it_rejects_qualified_using_columns_and_invalid_sources() -> None:
+        with pytest.raises(ValueError, match="unqualified"):
+            vw.Using(vw.Column("o.user_id"))
+        with pytest.raises(ValueError, match="On condition"):
+            vw.On(vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))))
+        with pytest.raises(ValueError, match="On condition"):
+            vw.On(vw.Using(vw.Column("id")))
+        with pytest.raises(ValueError, match="From source"):
+            vw.From(vw.Using(vw.Column("id")))
+        with pytest.raises(ValueError, match="Join source"):
+            vw.Join(vw.Using(vw.Column("id")), vw.Eq(vw.Column("a"), vw.Column("b")))
+        with pytest.raises(TypeError, match="Join kind must be a string"):
+            vw.NaturalJoin(vw.Table("orders"), kind=cast(str, 5))
+        with pytest.raises(ValueError, match="Join using"):
+            vw.Join(vw.Table("orders"), using=[])

@@ -11,6 +11,7 @@ from vw.sqlserver.clauses import (
     Join,
     Limit,
     Offset,
+    On,
     OrderBy,
     Select,
     Where,
@@ -59,6 +60,8 @@ class Query:
             raise ValueError("Query allows at most one set operation clause")
         if any(isinstance(clause, Join) for clause in self.clauses):
             raise ValueError("Join must be used inside a From clause")
+        if any(isinstance(clause, On) for clause in self.clauses):
+            raise ValueError("On must be used inside a Join clause")
         offset_clause: Offset | None = None
         limit_clause: Limit | None = None
         has_order_by = False

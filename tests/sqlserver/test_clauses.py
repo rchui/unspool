@@ -444,3 +444,19 @@ def describe_ctes() -> None:
             vw.With(("", base))
         with pytest.raises(TypeError, match="recursive"):
             vw.With(("x", base), recursive=cast(bool, 1))
+
+
+def describe_join_capability_checks() -> None:
+    def it_rejects_using_and_natural_joins() -> None:
+        with pytest.raises(ValueError, match="does not support USING"):
+            vw.Join(vw.Table("orders"), using=[vw.Column("id")])
+        with pytest.raises(ValueError, match="Unsupported Join kind"):
+            vw.Join(vw.Table("orders"), kind="natural")
+        with pytest.raises(ValueError, match="Unsupported Join kind"):
+            vw.Join(vw.Table("orders"), vw.Eq(vw.Column("a"), vw.Column("b")), kind="natural left")
+        with pytest.raises(ValueError, match="does not support USING"):
+            vw.LeftJoin(vw.Table("orders"), using=[vw.Column("id")])
+        with pytest.raises(ValueError, match="On condition"):
+            vw.On(vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))))
+        with pytest.raises(ValueError, match="Join source"):
+            vw.Join(vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))), vw.Eq(vw.Column("a"), vw.Column("b")))

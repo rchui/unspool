@@ -11,8 +11,10 @@ from vw.oracle.clauses import (
     Join,
     Limit,
     Offset,
+    On,
     OrderBy,
     Select,
+    Using,
     Where,
     With,
     _SetOperation,
@@ -59,6 +61,10 @@ class Query:
             raise ValueError("Query allows at most one set operation clause")
         if any(isinstance(clause, Join) for clause in self.clauses):
             raise ValueError("Join must be used inside a From clause")
+        if any(isinstance(clause, On) for clause in self.clauses):
+            raise ValueError("On must be used inside a Join clause")
+        if any(isinstance(clause, Using) for clause in self.clauses):
+            raise ValueError("Using must be used inside a Join clause")
         indexed = sorted(enumerate(self.clauses), key=lambda item: (_clause_order(item[1]), item[0]))
         return " ".join(clause._render(context) for _, clause in indexed)
 
