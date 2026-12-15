@@ -11,10 +11,17 @@ from vw.duckdb.clauses import InnerJoin as InnerJoin
 from vw.duckdb.clauses import Join as Join
 from vw.duckdb.clauses import LeftJoin as LeftJoin
 from vw.duckdb.clauses import Limit as Limit
+from vw.duckdb.clauses import NaturalFullJoin as NaturalFullJoin
+from vw.duckdb.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.duckdb.clauses import NaturalJoin as NaturalJoin
+from vw.duckdb.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.duckdb.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.duckdb.clauses import Offset as Offset
+from vw.duckdb.clauses import On as On
 from vw.duckdb.clauses import OrderBy as OrderBy
 from vw.duckdb.clauses import RightJoin as RightJoin
 from vw.duckdb.clauses import Select as Select
+from vw.duckdb.clauses import Using as Using
 from vw.duckdb.clauses import Where as Where
 from vw.duckdb.core import SQL as SQL
 from vw.duckdb.core import Column as Column

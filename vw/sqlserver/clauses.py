@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vw._args import render_count, validate_count
+from vw._args import render_count, resolve_join_condition, validate_count
 from vw.sqlserver.core import Fragment, Param, _RenderContext, _require_fragment
 
 
@@ -48,13 +48,26 @@ class As(Fragment):
             raise ValueError("As cannot wrap another As fragment")
         if isinstance(
             self.expression,
-            (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join),
+            (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On),
         ):
             raise ValueError("As expression must be an aliasable expression")
         _require_alias(self.alias, "As alias")
 
     def _render(self, context: _RenderContext) -> str:
         return f"{self.expression._render(context)} AS {_quote_alias(self.alias)}"
+
+
+@dataclass(frozen=True)
+class On(Fragment):
+    condition: Fragment
+
+    def __post_init__(self) -> None:
+        _require_fragment(self.condition, "On condition")
+        if isinstance(self.condition, On):
+            raise ValueError("On condition must not be an On fragment")
+
+    def _render(self, context: _RenderContext) -> str:
+        return "ON " + self.condition._render(context)
 
 
 _JOIN_PREFIXES = {
@@ -84,22 +97,32 @@ class Join(Fragment):
     on: Fragment | None
     kind: str
 
-    def __init__(self, source: Fragment, on: Fragment | None = None, kind: str = "INNER") -> None:
+    def __init__(
+        self,
+        source: Fragment,
+        on: Fragment | None = None,
+        kind: str = "INNER",
+        *,
+        using: object | None = None,
+    ) -> None:
         _require_fragment(source, "Join source")
-        if not isinstance(kind, str):
-            raise TypeError("Join kind must be a string")
-        normalized = " ".join(kind.strip().upper().split())
-        if normalized not in _JOIN_PREFIXES:
-            raise ValueError(f"Unsupported Join kind: {kind}")
-        if normalized in ("CROSS", "CROSS JOIN"):
-            if on is not None:
-                raise ValueError("Cross Join does not accept an ON condition")
-        else:
-            if on is None:
-                raise ValueError("Join requires an ON condition")
-            _require_fragment(on, "Join condition")
+        _require_source(source, "Join source")
+        normalized, resolved_on, using_columns = resolve_join_condition(
+            on=on,
+            kind=kind,
+            using=using,
+            prefixes=_JOIN_PREFIXES,
+            dialect="SQL Server",
+            fragment_type=Fragment,
+            on_type=On,
+            using_type=None,
+            require_fragment=_require_fragment,
+            require_using_column=lambda column, location: None,
+            unsupported_using_message="SQL Server does not support USING join conditions",
+        )
+        del using_columns
         object.__setattr__(self, "source", source)
-        object.__setattr__(self, "on", on)
+        object.__setattr__(self, "on", resolved_on)
         object.__setattr__(self, "kind", normalized)
 
     def _render(self, context: _RenderContext) -> str:
@@ -110,28 +133,36 @@ class Join(Fragment):
 
 
 class InnerJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="INNER")
+    def __init__(self, source: Fragment, on: Fragment | None = None, *, using: object | None = None) -> None:
+        super().__init__(source, on, kind="INNER", using=using)
 
 
 class LeftJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="LEFT")
+    def __init__(self, source: Fragment, on: Fragment | None = None, *, using: object | None = None) -> None:
+        super().__init__(source, on, kind="LEFT", using=using)
 
 
 class RightJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="RIGHT")
+    def __init__(self, source: Fragment, on: Fragment | None = None, *, using: object | None = None) -> None:
+        super().__init__(source, on, kind="RIGHT", using=using)
 
 
 class FullJoin(Join):
-    def __init__(self, source: Fragment, on: Fragment) -> None:
-        super().__init__(source, on, kind="FULL")
+    def __init__(self, source: Fragment, on: Fragment | None = None, *, using: object | None = None) -> None:
+        super().__init__(source, on, kind="FULL", using=using)
 
 
 class CrossJoin(Join):
     def __init__(self, source: Fragment) -> None:
         super().__init__(source, kind="CROSS")
+
+
+def _require_source(fragment: object, location: str) -> None:
+    if isinstance(
+        fragment,
+        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On),
+    ):
+        raise ValueError(f"{location} must be a table or alias expression")
 
 
 @dataclass(frozen=True, init=False)
@@ -141,6 +172,7 @@ class From(Fragment):
 
     def __init__(self, source: Fragment, *joins: Join) -> None:
         _require_fragment(source, "From source")
+        _require_source(source, "From source")
         for join in joins:
             if not isinstance(join, Join):
                 raise TypeError("From join must be a SQL Server Join fragment")

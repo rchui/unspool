@@ -11,10 +11,17 @@ from vw.snowflake.clauses import InnerJoin as InnerJoin
 from vw.snowflake.clauses import Join as Join
 from vw.snowflake.clauses import LeftJoin as LeftJoin
 from vw.snowflake.clauses import Limit as Limit
+from vw.snowflake.clauses import NaturalFullJoin as NaturalFullJoin
+from vw.snowflake.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.snowflake.clauses import NaturalJoin as NaturalJoin
+from vw.snowflake.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.snowflake.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.snowflake.clauses import Offset as Offset
+from vw.snowflake.clauses import On as On
 from vw.snowflake.clauses import OrderBy as OrderBy
 from vw.snowflake.clauses import RightJoin as RightJoin
 from vw.snowflake.clauses import Select as Select
+from vw.snowflake.clauses import Using as Using
 from vw.snowflake.clauses import Where as Where
 from vw.snowflake.core import SQL as SQL
 from vw.snowflake.core import Column as Column

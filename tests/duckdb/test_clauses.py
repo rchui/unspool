@@ -237,3 +237,109 @@ def describe_joins() -> None:
     def it_rejects_non_join_extra_from_sources() -> None:
         with pytest.raises(TypeError, match="From join"):
             vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))
+
+
+def describe_join_using() -> None:
+    def it_renders_using_columns_for_join_kinds() -> None:
+        query = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(
+                vw.As(vw.Table("users"), "u"),
+                vw.Join(
+                    vw.As(vw.Table("orders"), "o"),
+                    vw.Using(vw.Column("user_id"), vw.Column("tenant_id")),
+                ),
+                vw.LeftJoin(
+                    vw.As(vw.Table("payments"), "p"),
+                    vw.Using(vw.Column("payment_id")),
+                ),
+            ),
+        )
+
+        result = query.render()
+        assert (
+            result.query
+            == 'SELECT "id" FROM "users" AS "u" JOIN "orders" AS "o" USING ("user_id", "tenant_id") LEFT JOIN "payments" AS "p" USING ("payment_id")'
+        )
+
+    def it_accepts_a_single_using_column_and_rejects_bad_conditions() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("users"), vw.Join(vw.Table("orders"), vw.Using(vw.Column("user_id")))),
+        ).render()
+        assert result.query == 'SELECT "id" FROM "users" JOIN "orders" USING ("user_id")'
+
+        with pytest.raises(ValueError, match="both ON and USING"):
+            vw.Join(
+                vw.Table("orders"),
+                vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))),
+                using=vw.Using(vw.Column("id")),
+            )
+        with pytest.raises(ValueError, match="at least one column"):
+            vw.Using()
+        with pytest.raises(ValueError, match="at least one column"):
+            vw.Join(vw.Table("orders"), using=[])
+        with pytest.raises(ValueError, match="does not accept a USING condition"):
+            vw.Join(vw.Table("orders"), vw.Using(vw.Column("id")), kind="cross")
+        with pytest.raises(TypeError, match="Column fragment"):
+            vw.Using(cast(vw.Fragment, other.Column("id")))
+        with pytest.raises(TypeError, match="Column fragment"):
+            vw.Join(vw.Table("orders"), using=[cast(vw.Fragment, vw.Eq(vw.Column("a"), vw.Column("b")))])
+        with pytest.raises(TypeError, match="Using"):
+            vw.Using(cast(vw.Fragment, "id"))
+
+    def it_rejects_using_clauses_outside_joins() -> None:
+        query = vw.Query(vw.Select(vw.Column("id")), vw.Using(vw.Column("id")))
+
+        with pytest.raises(ValueError, match="inside a Join clause"):
+            query.render()
+
+
+def describe_natural_joins() -> None:
+    def it_renders_natural_join_variants() -> None:
+        query = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(
+                vw.Table("users"),
+                vw.NaturalJoin(vw.Table("orders")),
+                vw.NaturalLeftJoin(vw.Table("payments")),
+                vw.NaturalRightJoin(vw.Table("refunds")),
+                vw.NaturalFullJoin(vw.As(vw.Table("regions"), "r")),
+            ),
+        )
+
+        result = query.render()
+        assert (
+            result.query
+            == 'SELECT "id" FROM "users" NATURAL JOIN "orders" NATURAL LEFT JOIN "payments" NATURAL RIGHT JOIN "refunds" NATURAL FULL JOIN "regions" AS "r"'
+        )
+
+    def it_supports_natural_join_through_generic_join_kind() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("id")),
+            vw.From(vw.Table("users"), vw.Join(vw.Table("orders"), kind="natural left")),
+        ).render()
+
+        assert result.query == 'SELECT "id" FROM "users" NATURAL LEFT JOIN "orders"'
+
+    def it_rejects_conditions_and_unsupported_kinds_on_natural_joins() -> None:
+        with pytest.raises(ValueError, match="does not accept an ON condition"):
+            vw.Join(vw.Table("orders"), vw.Eq(vw.Column("a"), vw.Column("b")), kind="natural")
+        with pytest.raises(ValueError, match="does not accept a USING condition"):
+            vw.Join(vw.Table("orders"), vw.Using(vw.Column("id")), kind="natural")
+
+    def it_rejects_qualified_using_columns_and_invalid_sources() -> None:
+        with pytest.raises(ValueError, match="unqualified"):
+            vw.Using(vw.Column("o.user_id"))
+        with pytest.raises(ValueError, match="On condition"):
+            vw.On(vw.On(vw.Eq(vw.Column("a"), vw.Column("b"))))
+        with pytest.raises(ValueError, match="On condition"):
+            vw.On(vw.Using(vw.Column("id")))
+        with pytest.raises(ValueError, match="From source"):
+            vw.From(vw.Using(vw.Column("id")))
+        with pytest.raises(ValueError, match="Join source"):
+            vw.Join(vw.Using(vw.Column("id")), vw.Eq(vw.Column("a"), vw.Column("b")))
+        with pytest.raises(TypeError, match="Join kind must be a string"):
+            vw.NaturalJoin(vw.Table("orders"), kind=cast(str, 5))
+        with pytest.raises(ValueError, match="Join using"):
+            vw.Join(vw.Table("orders"), using=[])

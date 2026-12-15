@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vw.snowflake.clauses import From, Join, Limit, Offset, OrderBy, Select, Where
+from vw.snowflake.clauses import From, Join, Limit, Offset, On, OrderBy, Select, Using, Where
 from vw.snowflake.core import SQL, Fragment, _RenderContext, _require_fragment
 
 
@@ -29,6 +29,10 @@ class Query:
             raise ValueError("Snowflake Offset requires Limit")
         if any(isinstance(clause, Join) for clause in self.clauses):
             raise ValueError("Join must be used inside a From clause")
+        if any(isinstance(clause, On) for clause in self.clauses):
+            raise ValueError("On must be used inside a Join clause")
+        if any(isinstance(clause, Using) for clause in self.clauses):
+            raise ValueError("Using must be used inside a Join clause")
         context = _RenderContext(params={})
         order = {Select: 0, From: 1, Where: 2, OrderBy: 3, Limit: 4, Offset: 5}
         indexed = sorted(enumerate(self.clauses), key=lambda item: (order.get(type(item[1]), 99), item[0]))

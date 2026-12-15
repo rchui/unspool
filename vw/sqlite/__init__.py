@@ -11,10 +11,17 @@ from vw.sqlite.clauses import InnerJoin as InnerJoin
 from vw.sqlite.clauses import Join as Join
 from vw.sqlite.clauses import LeftJoin as LeftJoin
 from vw.sqlite.clauses import Limit as Limit
+from vw.sqlite.clauses import NaturalFullJoin as NaturalFullJoin
+from vw.sqlite.clauses import NaturalInnerJoin as NaturalInnerJoin
+from vw.sqlite.clauses import NaturalJoin as NaturalJoin
+from vw.sqlite.clauses import NaturalLeftJoin as NaturalLeftJoin
+from vw.sqlite.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.sqlite.clauses import Offset as Offset
+from vw.sqlite.clauses import On as On
 from vw.sqlite.clauses import OrderBy as OrderBy
 from vw.sqlite.clauses import RightJoin as RightJoin
 from vw.sqlite.clauses import Select as Select
+from vw.sqlite.clauses import Using as Using
 from vw.sqlite.clauses import Where as Where
 from vw.sqlite.core import SQL as SQL
 from vw.sqlite.core import Column as Column
