@@ -12,6 +12,7 @@ from vw.oracle.clauses import GroupBy as GroupBy
 from vw.oracle.clauses import Having as Having
 from vw.oracle.clauses import InnerJoin as InnerJoin
 from vw.oracle.clauses import Intersect as Intersect
+from vw.oracle.clauses import Into as Into
 from vw.oracle.clauses import Join as Join
 from vw.oracle.clauses import LeftJoin as LeftJoin
 from vw.oracle.clauses import Limit as Limit
@@ -28,6 +29,7 @@ from vw.oracle.clauses import Select as Select
 from vw.oracle.clauses import Union as Union
 from vw.oracle.clauses import UnionAll as UnionAll
 from vw.oracle.clauses import Using as Using
+from vw.oracle.clauses import Values as Values
 from vw.oracle.clauses import Where as Where
 from vw.oracle.clauses import With as With
 from vw.oracle.core import SQL as SQL
@@ -62,4 +64,5 @@ from vw.oracle.expressions import Or as Or
 from vw.oracle.expressions import Raw as Raw
 from vw.oracle.expressions import Subtract as Subtract
 from vw.oracle.expressions import When as When
+from vw.oracle.query import Insert as Insert
 from vw.oracle.query import Query as Query

@@ -6,8 +6,23 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from vw._args import render_count, resolve_join_condition, validate_count
-from vw.sqlserver.core import Fragment, Param, _RenderContext, _require_fragment
+from vw._args import (
+    normalize_into_columns,
+    normalize_value_rows,
+    render_count,
+    resolve_join_condition,
+    validate_count,
+)
+from vw.sqlserver.core import (
+    Column,
+    Expression,
+    Fragment,
+    Param,
+    Table,
+    _RenderContext,
+    _require_expression,
+    _require_fragment,
+)
 
 if TYPE_CHECKING:
     from vw.sqlserver.query import Query
@@ -42,6 +57,62 @@ class Select(Fragment):
         return prefix + ", ".join(column._render(context) for column in self.columns)
 
 
+@dataclass(frozen=True, init=False)
+class Into(Fragment):
+    table: Table
+    columns: tuple[Column, ...]
+
+    def __init__(self, table: Fragment, *items: object, columns: object | None = None) -> None:
+        _require_fragment(table, "Into table")
+        if not isinstance(table, Table):
+            raise TypeError("Into table must be a SQL Server Table fragment")
+        normalized = normalize_into_columns(
+            items,
+            columns,
+            dialect="SQL Server",
+            column_type=Column,
+        )
+        object.__setattr__(self, "table", table)
+        object.__setattr__(self, "columns", tuple(normalized))
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = f"INTO {self.table._render(context)}"
+        if self.columns:
+            columns = ", ".join(column._render(context) for column in self.columns)
+            rendered += f" ({columns})"
+        return rendered
+
+
+@dataclass(frozen=True, init=False)
+class Values(Fragment):
+    rows: tuple[tuple[Expression, ...], ...]
+
+    def __init__(self, *items: object, rows: object | None = None) -> None:
+        if rows is not None:
+            if items:
+                raise TypeError("Values accepts rows either positionally or by keyword, not both")
+            source: tuple[object, ...] = (rows,)
+        else:
+            source = items
+        normalized = normalize_value_rows(
+            source,
+            dialect="SQL Server",
+            expression_type=Expression,
+            require=_require_expression,
+        )
+        object.__setattr__(self, "rows", normalized)
+
+    def _render(self, context: _RenderContext) -> str:
+        rows = ", ".join("(" + ", ".join(value._render(context) for value in row) + ")" for row in self.rows)
+        return f"VALUES {rows}"
+
+
+@dataclass(frozen=True)
+class DefaultValues(Fragment):
+    def _render(self, context: _RenderContext) -> str:
+        return "DEFAULT VALUES"
+
+
 @dataclass(frozen=True)
 class As(Fragment):
     expression: Fragment
@@ -54,6 +125,9 @@ class As(Fragment):
         if isinstance(
             self.expression,
             (
+                Into,
+                Values,
+                DefaultValues,
                 Distinct,
                 Select,
                 From,
@@ -181,7 +255,7 @@ class CrossJoin(Join):
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On),
+        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Into, Values, DefaultValues),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 

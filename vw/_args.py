@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Mapping, Set
+from dataclasses import dataclass
 from typing import Any, cast
 
 RAW_PRECEDENCE = 0
@@ -87,6 +88,174 @@ def normalize_join_columns(
     if not raw:
         raise ValueError(f"{name} requires at least one column")
     return raw
+
+
+def normalize_into_columns(
+    items: tuple[object, ...],
+    keyword_columns: object | None,
+    *,
+    dialect: str,
+    column_type: type[Any],
+) -> tuple[object, ...]:
+    if keyword_columns is not None:
+        if items:
+            raise TypeError("Into accepts columns either positionally or by keyword, not both")
+        source: object = keyword_columns
+    elif not items:
+        return ()
+    elif len(items) == 1 and not isinstance(items[0], column_type):
+        source = items[0]
+    else:
+        source = items
+
+    if isinstance(source, column_type):
+        raw = (source,)
+    elif isinstance(source, (str, bytes)):
+        raise TypeError(f"Into columns must be {dialect} Column fragments or an ordered iterable of them")
+    elif isinstance(source, Iterable):
+        _require_ordered(source, name="Into columns")
+        raw = tuple(source)
+    else:
+        raw = (source,)
+
+    if not raw:
+        raise ValueError("Into requires at least one column when columns are provided")
+
+    normalized: list[object] = []
+    for item in raw:
+        if not isinstance(item, column_type):
+            raise TypeError(f"Into column must be a {dialect} Column fragment")
+        if "." in item.name:
+            raise ValueError(f"Into column must be unqualified: {item.name}")
+        normalized.append(item)
+    return tuple(normalized)
+
+
+def normalize_value_rows(
+    rows: tuple[object, ...],
+    *,
+    dialect: str,
+    expression_type: type[Any],
+    require: Callable[[object, str], None],
+) -> tuple[tuple[object, ...], ...]:
+    if not rows:
+        raise ValueError("Values requires at least one row")
+    candidates: tuple[object, ...]
+    if all(isinstance(row, expression_type) for row in rows):
+        candidates = (rows,)
+    elif len(rows) == 1 and not isinstance(rows[0], (expression_type, str, bytes)):
+        source = rows[0]
+        if isinstance(source, Iterable):
+            _require_ordered(source, name="Values row")
+            source_items = tuple(source)
+            if not source_items:
+                raise ValueError("Values requires at least one row")
+            if all(isinstance(item, expression_type) for item in source_items):
+                candidates = (source_items,)
+            elif all(
+                not isinstance(item, (str, bytes, Mapping, Set)) and isinstance(item, Iterable) for item in source_items
+            ):
+                candidates = source_items
+            else:
+                candidates = rows
+        else:
+            candidates = rows
+    else:
+        candidates = rows
+
+    normalized: list[tuple[object, ...]] = []
+    width: int | None = None
+    for row in candidates:
+        if isinstance(row, expression_type):
+            raw = (row,)
+        elif isinstance(row, (str, bytes)):
+            raise TypeError(f"Values row must be {dialect} expressions or an ordered iterable of them")
+        elif isinstance(row, Iterable):
+            _require_ordered(row, name="Values row")
+            raw = tuple(row)
+        else:
+            raw = (row,)
+        if not raw:
+            raise ValueError("Values row requires at least one expression")
+        for value in raw:
+            require(value, "Values value")
+        if width is None:
+            width = len(raw)
+        elif len(raw) != width:
+            raise ValueError("Values rows must have the same number of expressions")
+        normalized.append(raw)
+    return tuple(normalized)
+
+
+@dataclass(frozen=True)
+class InsertPlan:
+    into: Any
+    with_clause: Any | None
+    body: tuple[Any, ...]
+    source_kind: str
+    with_before_insert: bool
+
+
+def plan_insert(
+    clauses: tuple[object, ...],
+    *,
+    into_type: type[Any],
+    values_type: type[Any],
+    default_values_type: type[Any] | None,
+    select_type: type[Any],
+    with_type: type[Any],
+    with_before_insert: bool,
+) -> InsertPlan:
+    intos = [clause for clause in clauses if isinstance(clause, into_type)]
+    if not intos:
+        raise ValueError("Insert requires exactly one Into clause")
+    if len(intos) > 1:
+        raise ValueError("Insert allows at most one Into clause")
+    into = intos[0]
+
+    body_all = tuple(clause for clause in clauses if not isinstance(clause, into_type))
+    withs = [clause for clause in body_all if isinstance(clause, with_type)]
+    if len(withs) > 1:
+        raise ValueError("Insert allows at most one With clause")
+    with_clause = withs[0] if withs else None
+    rest = tuple(clause for clause in body_all if not isinstance(clause, with_type))
+
+    selects = sum(isinstance(clause, select_type) for clause in rest)
+    values_clauses = tuple(clause for clause in rest if isinstance(clause, values_type))
+    defaults_clauses = tuple(
+        clause for clause in rest if default_values_type is not None and isinstance(clause, default_values_type)
+    )
+    if len(values_clauses) > 1:
+        raise ValueError("Insert allows at most one Values clause")
+    if len(defaults_clauses) > 1:
+        raise ValueError("Insert allows at most one DefaultValues clause")
+
+    if selects:
+        if values_clauses or defaults_clauses:
+            raise ValueError("Insert cannot combine Select with Values or DefaultValues")
+        return InsertPlan(into, with_clause, rest, "select", with_before_insert)
+
+    if values_clauses and defaults_clauses:
+        raise ValueError("Insert accepts only one of Values or DefaultValues")
+    if not values_clauses and not defaults_clauses:
+        raise ValueError("Insert requires Values, DefaultValues, or Select")
+    if len(rest) != 1:
+        raise ValueError("Insert with Values or DefaultValues cannot include other clauses")
+    if with_clause is not None and not with_before_insert:
+        raise ValueError("Insert With requires Select for this dialect")
+
+    if defaults_clauses:
+        if getattr(into, "columns", ()):
+            raise ValueError("DefaultValues cannot be combined with Into columns")
+        return InsertPlan(into, with_clause, rest, "default", with_before_insert)
+
+    values_clause = values_clauses[0]
+    columns = getattr(into, "columns", ())
+    if columns:
+        rows = values_clause.rows
+        if len(rows[0]) != len(columns):
+            raise ValueError("Values row width must match Into column count")
+    return InsertPlan(into, with_clause, rest, "values", with_before_insert)
 
 
 def resolve_join_condition(

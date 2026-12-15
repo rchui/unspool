@@ -43,6 +43,27 @@ column names, or the positional shorthand `With("name", query)` and
 `With("name", query, columns)`. CTE names are deduplicated according to the
 dialect's identifier rules.
 
+`Insert` is a top-level statement that composes clauses like `Query`. Use
+`Into` for the target table and columns, and `Values`, `DefaultValues`
+(PostgreSQL, DuckDB, SQLite, and SQL Server), or the `Select` clauses for the
+data source:
+
+```python
+from vw.postgres import Column, Insert, Into, Param, Table, Values
+
+statement = Insert(
+    Into(Table("users"), Column("id"), Column("email")),
+    Values((Param("id", 1), Param("email", "a@example.com"))),
+)
+assert statement.render().query == ('INSERT INTO "users" ("id", "email") VALUES (%(id)s, %(email)s)')
+```
+
+`Insert` also supports `INSERT ... SELECT` by combining `Into` with
+`Select`/`From`/`Where` clauses. `Into` column lists accept `Column` fragments
+variadically or as an ordered collection passed positionally or with `columns=`.
+`Values` accepts one or more rows of expressions; Oracle accepts a single row
+per `Values` clause.
+
 Expressions include `Case` with `When` and optional `Else` branches, an optional
 leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
 scalar expression, as a derived table via `From(As(query, "alias"))`, or inside

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vw._args import plan_insert
 from vw.duckdb.clauses import (
+    DefaultValues,
     From,
     GroupBy,
     Having,
+    Into,
     Join,
     Limit,
     Offset,
@@ -15,6 +18,7 @@ from vw.duckdb.clauses import (
     OrderBy,
     Select,
     Using,
+    Values,
     Where,
     With,
     _SetOperation,
@@ -52,6 +56,8 @@ class Query(Expression):
         return SQL(query=self._render_in_context(context), params=context.params)
 
     def _render_in_context(self, context: _RenderContext) -> str:
+        if any(isinstance(clause, (Into, Values, DefaultValues)) for clause in self.clauses):
+            raise ValueError("Into, Values, and DefaultValues must be used with an Insert statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -73,6 +79,47 @@ class Query(Expression):
 
     def _needs_parentheses_in_set_operation(self) -> bool:
         return any(isinstance(clause, (With, _SetOperation, OrderBy, Limit, Offset)) for clause in self.clauses)
+
+
+@dataclass(frozen=True, init=False)
+class Insert:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Insert clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    def render(self) -> SQL:
+        context = _RenderContext(params={})
+        return SQL(query=self._render_in_context(context), params=context.params)
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        plan = plan_insert(
+            self.clauses,
+            into_type=Into,
+            values_type=Values,
+            default_values_type=DefaultValues,
+            select_type=Select,
+            with_type=With,
+            with_before_insert=True,
+        )
+        into_sql = plan.into._render(context)
+        if plan.source_kind == "select":
+            if plan.with_clause is not None and not plan.with_before_insert:
+                body_clauses = (plan.with_clause, *plan.body)
+                body_sql = Query(*body_clauses)._render_in_context(context)
+                return f"INSERT {into_sql} {body_sql}"
+            body_sql = Query(*plan.body)._render_in_context(context)
+            statement = f"INSERT {into_sql} {body_sql}"
+            if plan.with_clause is not None:
+                return f"{plan.with_clause._render(context)} {statement}"
+            return statement
+        body_sql = plan.body[0]._render(context)
+        statement = f"INSERT {into_sql} {body_sql}"
+        if plan.with_clause is not None:
+            return f"{plan.with_clause._render(context)} {statement}"
+        return statement
 
 
 def _clause_order(clause: Fragment) -> int:

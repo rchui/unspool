@@ -12,6 +12,7 @@ from vw.snowflake.clauses import GroupBy as GroupBy
 from vw.snowflake.clauses import Having as Having
 from vw.snowflake.clauses import InnerJoin as InnerJoin
 from vw.snowflake.clauses import Intersect as Intersect
+from vw.snowflake.clauses import Into as Into
 from vw.snowflake.clauses import Join as Join
 from vw.snowflake.clauses import LeftJoin as LeftJoin
 from vw.snowflake.clauses import Limit as Limit
@@ -28,6 +29,7 @@ from vw.snowflake.clauses import Select as Select
 from vw.snowflake.clauses import Union as Union
 from vw.snowflake.clauses import UnionAll as UnionAll
 from vw.snowflake.clauses import Using as Using
+from vw.snowflake.clauses import Values as Values
 from vw.snowflake.clauses import Where as Where
 from vw.snowflake.clauses import With as With
 from vw.snowflake.core import SQL as SQL
@@ -62,4 +64,5 @@ from vw.snowflake.expressions import Or as Or
 from vw.snowflake.expressions import Raw as Raw
 from vw.snowflake.expressions import Subtract as Subtract
 from vw.snowflake.expressions import When as When
+from vw.snowflake.query import Insert as Insert
 from vw.snowflake.query import Query as Query

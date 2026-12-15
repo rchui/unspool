@@ -3,6 +3,7 @@
 from vw.postgres.clauses import As as As
 from vw.postgres.clauses import Asc as Asc
 from vw.postgres.clauses import CrossJoin as CrossJoin
+from vw.postgres.clauses import DefaultValues as DefaultValues
 from vw.postgres.clauses import Desc as Desc
 from vw.postgres.clauses import Distinct as Distinct
 from vw.postgres.clauses import Except as Except
@@ -12,6 +13,7 @@ from vw.postgres.clauses import GroupBy as GroupBy
 from vw.postgres.clauses import Having as Having
 from vw.postgres.clauses import InnerJoin as InnerJoin
 from vw.postgres.clauses import Intersect as Intersect
+from vw.postgres.clauses import Into as Into
 from vw.postgres.clauses import Join as Join
 from vw.postgres.clauses import LeftJoin as LeftJoin
 from vw.postgres.clauses import Limit as Limit
@@ -28,6 +30,7 @@ from vw.postgres.clauses import Select as Select
 from vw.postgres.clauses import Union as Union
 from vw.postgres.clauses import UnionAll as UnionAll
 from vw.postgres.clauses import Using as Using
+from vw.postgres.clauses import Values as Values
 from vw.postgres.clauses import Where as Where
 from vw.postgres.clauses import With as With
 from vw.postgres.core import SQL as SQL
@@ -62,4 +65,5 @@ from vw.postgres.expressions import Or as Or
 from vw.postgres.expressions import Raw as Raw
 from vw.postgres.expressions import Subtract as Subtract
 from vw.postgres.expressions import When as When
+from vw.postgres.query import Insert as Insert
 from vw.postgres.query import Query as Query

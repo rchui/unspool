@@ -12,6 +12,7 @@ from vw.clickhouse.clauses import GroupBy as GroupBy
 from vw.clickhouse.clauses import Having as Having
 from vw.clickhouse.clauses import InnerJoin as InnerJoin
 from vw.clickhouse.clauses import Intersect as Intersect
+from vw.clickhouse.clauses import Into as Into
 from vw.clickhouse.clauses import Join as Join
 from vw.clickhouse.clauses import LeftJoin as LeftJoin
 from vw.clickhouse.clauses import Limit as Limit
@@ -28,6 +29,7 @@ from vw.clickhouse.clauses import Select as Select
 from vw.clickhouse.clauses import Union as Union
 from vw.clickhouse.clauses import UnionAll as UnionAll
 from vw.clickhouse.clauses import Using as Using
+from vw.clickhouse.clauses import Values as Values
 from vw.clickhouse.clauses import Where as Where
 from vw.clickhouse.clauses import With as With
 from vw.clickhouse.core import SQL as SQL
@@ -62,4 +64,5 @@ from vw.clickhouse.expressions import Or as Or
 from vw.clickhouse.expressions import Raw as Raw
 from vw.clickhouse.expressions import Subtract as Subtract
 from vw.clickhouse.expressions import When as When
+from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query
