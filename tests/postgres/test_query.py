@@ -66,3 +66,14 @@ def describe_query() -> None:
             'ORDER BY "created_at" DESC LIMIT 10 OFFSET 20'
         )
         assert result.params == {"active": True}
+
+
+def describe_join_clause_validation() -> None:
+    def it_rejects_join_clauses_outside_from() -> None:
+        query = vw.Query(
+            vw.Select(vw.Column("a")),
+            vw.Join(vw.Table("t"), vw.Eq(vw.Column("a"), vw.Column("b"))),
+        )
+
+        with pytest.raises(ValueError, match="inside a From clause"):
+            query.render()

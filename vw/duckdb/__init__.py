@@ -1,12 +1,19 @@
 """Low-level DuckDB SQL fragment components."""
 
+from vw.duckdb.clauses import As as As
 from vw.duckdb.clauses import Asc as Asc
+from vw.duckdb.clauses import CrossJoin as CrossJoin
 from vw.duckdb.clauses import Desc as Desc
 from vw.duckdb.clauses import Distinct as Distinct
 from vw.duckdb.clauses import From as From
+from vw.duckdb.clauses import FullJoin as FullJoin
+from vw.duckdb.clauses import InnerJoin as InnerJoin
+from vw.duckdb.clauses import Join as Join
+from vw.duckdb.clauses import LeftJoin as LeftJoin
 from vw.duckdb.clauses import Limit as Limit
 from vw.duckdb.clauses import Offset as Offset
 from vw.duckdb.clauses import OrderBy as OrderBy
+from vw.duckdb.clauses import RightJoin as RightJoin
 from vw.duckdb.clauses import Select as Select
 from vw.duckdb.clauses import Where as Where
 from vw.duckdb.core import SQL as SQL

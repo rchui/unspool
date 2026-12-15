@@ -123,3 +123,116 @@ def describe_offset() -> None:
     def it_rejects_foreign_parameters() -> None:
         with pytest.raises(TypeError):
             vw.Offset(cast(vw.Param, other.Param("offset", 1)))
+
+
+def describe_aliases() -> None:
+    def it_aliases_select_expressions_with_as() -> None:
+        query = vw.Query(
+            vw.Select(
+                vw.As(vw.Column("id"), "user_id"),
+                vw.As(vw.Column("email"), "login"),
+            ),
+            vw.From(vw.Table("users")),
+        )
+
+        result = query.render()
+        assert result.query == 'SELECT "id" AS "user_id", "email" AS "login" FROM "users"'
+        assert result.params == {}
+
+    def it_escapes_alias_quotes() -> None:
+        result = vw.Query(vw.Select(vw.As(vw.Column("id"), 'a"b'))).render()
+
+        assert result.query == 'SELECT "id" AS "a""b"'
+
+    def it_aliases_tables_with_as() -> None:
+        result = vw.Query(
+            vw.Select(vw.Column("u.id")),
+            vw.From(vw.As(vw.Table("app.users"), "u")),
+        ).render()
+        assert result.query == 'SELECT "u"."id" FROM "app"."users" AS "u"'
+
+    def it_rejects_invalid_aliases_and_foreign_aliased_fragments() -> None:
+        with pytest.raises(ValueError, match="must not be empty"):
+            vw.As(vw.Column("id"), "")
+        with pytest.raises(TypeError, match="must be a string"):
+            vw.As(vw.Column("id"), cast(str, 1))
+        with pytest.raises(TypeError, match="fragment"):
+            vw.As(cast(vw.Fragment, other.Column("id")), "user_id")
+        with pytest.raises(ValueError, match="cannot wrap"):
+            vw.As(vw.As(vw.Column("id"), "a"), "b")
+        with pytest.raises(ValueError, match="aliasable"):
+            vw.As(vw.Distinct(), "d")
+
+
+def describe_joins() -> None:
+    def it_joins_tables_with_on_conditions_and_parameters() -> None:
+        query = vw.Query(
+            vw.Select(vw.Column("u.id"), vw.Column("o.total")),
+            vw.From(
+                vw.As(vw.Table("users"), "u"),
+                vw.Join(
+                    vw.As(vw.Table("orders"), "o"),
+                    vw.Eq(vw.Column("u.id"), vw.Column("o.user_id")),
+                ),
+                vw.LeftJoin(
+                    vw.As(vw.Table("payments"), "p"),
+                    vw.Eq(vw.Column("p.order_id"), vw.Column("o.id")),
+                ),
+                vw.Join(
+                    vw.As(vw.Table("accounts"), "a"),
+                    vw.Eq(vw.Column("a.id"), vw.Param("account_id", 1)),
+                ),
+            ),
+            vw.Where(vw.Eq(vw.Column("u.active"), vw.Param("active", True))),
+        )
+
+        result = query.render()
+        assert (
+            result.query
+            == 'SELECT "u"."id", "o"."total" FROM "users" AS "u" JOIN "orders" AS "o" ON "u"."id" = "o"."user_id" LEFT JOIN "payments" AS "p" ON "p"."order_id" = "o"."id" JOIN "accounts" AS "a" ON "a"."id" = %(account_id)s WHERE "u"."active" = %(active)s'
+        )
+        assert result.params == {"account_id": 1, "active": True}
+
+    def it_renders_join_variants() -> None:
+        query = vw.Query(
+            vw.Select(vw.Column("u.id")),
+            vw.From(
+                vw.As(vw.Table("users"), "u"),
+                vw.Join(
+                    vw.As(vw.Table("orders"), "o"),
+                    vw.Eq(vw.Column("u.id"), vw.Column("o.user_id")),
+                    kind="right",
+                ),
+                vw.FullJoin(
+                    vw.As(vw.Table("items"), "i"),
+                    vw.Eq(vw.Column("u.id"), vw.Column("i.user_id")),
+                ),
+                vw.CrossJoin(vw.As(vw.Table("tags"), "t")),
+            ),
+        )
+
+        result = query.render()
+        assert (
+            result.query
+            == 'SELECT "u"."id" FROM "users" AS "u" RIGHT JOIN "orders" AS "o" ON "u"."id" = "o"."user_id" FULL JOIN "items" AS "i" ON "u"."id" = "i"."user_id" CROSS JOIN "tags" AS "t"'
+        )
+
+    def it_validates_join_conditions_and_kinds() -> None:
+        with pytest.raises(ValueError, match="requires an ON condition"):
+            vw.Join(vw.Table("orders"))
+        with pytest.raises(ValueError, match="Unsupported Join kind"):
+            vw.Join(vw.Table("orders"), vw.Eq(vw.Column("a"), vw.Column("b")), kind="sideways")
+        with pytest.raises(ValueError, match="does not accept an ON condition"):
+            vw.Join(
+                vw.Table("orders"),
+                vw.Eq(vw.Column("a"), vw.Column("b")),
+                kind="cross",
+            )
+        with pytest.raises(TypeError, match="Join condition"):
+            vw.Join(vw.Table("orders"), cast(vw.Fragment, other.Column("id")))
+        with pytest.raises(TypeError, match="Join source"):
+            vw.Join(cast(vw.Fragment, other.Table("orders")), vw.Eq(vw.Column("a"), vw.Column("b")))
+
+    def it_rejects_non_join_extra_from_sources() -> None:
+        with pytest.raises(TypeError, match="From join"):
+            vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))

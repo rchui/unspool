@@ -37,14 +37,120 @@ class Select(Fragment):
 
 
 @dataclass(frozen=True)
-class From(Fragment):
-    source: Fragment
+class As(Fragment):
+    expression: Fragment
+    alias: str
 
     def __post_init__(self) -> None:
-        _require_fragment(self.source, "From source")
+        _require_fragment(self.expression, "As expression")
+        if isinstance(self.expression, As):
+            raise ValueError("As cannot wrap another As fragment")
+        if isinstance(
+            self.expression,
+            (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join),
+        ):
+            raise ValueError("As expression must be an aliasable expression")
+        _require_alias(self.alias, "As alias")
 
     def _render(self, context: _RenderContext) -> str:
-        return "FROM " + self.source._render(context)
+        return f"{self.expression._render(context)} AS {_quote_alias(self.alias)}"
+
+
+_JOIN_PREFIXES = {
+    "INNER": "JOIN",
+    "JOIN": "JOIN",
+    "INNER JOIN": "JOIN",
+    "LEFT": "LEFT JOIN",
+    "LEFT JOIN": "LEFT JOIN",
+    "LEFT OUTER": "LEFT JOIN",
+    "LEFT OUTER JOIN": "LEFT JOIN",
+    "RIGHT": "RIGHT JOIN",
+    "RIGHT JOIN": "RIGHT JOIN",
+    "RIGHT OUTER": "RIGHT JOIN",
+    "RIGHT OUTER JOIN": "RIGHT JOIN",
+    "FULL": "FULL JOIN",
+    "FULL JOIN": "FULL JOIN",
+    "FULL OUTER": "FULL JOIN",
+    "FULL OUTER JOIN": "FULL JOIN",
+    "CROSS": "CROSS JOIN",
+    "CROSS JOIN": "CROSS JOIN",
+}
+
+
+@dataclass(frozen=True, init=False)
+class Join(Fragment):
+    source: Fragment
+    on: Fragment | None
+    kind: str
+
+    def __init__(self, source: Fragment, on: Fragment | None = None, kind: str = "INNER") -> None:
+        _require_fragment(source, "Join source")
+        if not isinstance(kind, str):
+            raise TypeError("Join kind must be a string")
+        normalized = " ".join(kind.strip().upper().split())
+        if normalized not in _JOIN_PREFIXES:
+            raise ValueError(f"Unsupported Join kind: {kind}")
+        if normalized in ("CROSS", "CROSS JOIN"):
+            if on is not None:
+                raise ValueError("Cross Join does not accept an ON condition")
+        else:
+            if on is None:
+                raise ValueError("Join requires an ON condition")
+            _require_fragment(on, "Join condition")
+        object.__setattr__(self, "source", source)
+        object.__setattr__(self, "on", on)
+        object.__setattr__(self, "kind", normalized)
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = f"{_JOIN_PREFIXES[self.kind]} {self.source._render(context)}"
+        if self.on is not None:
+            rendered += " ON " + self.on._render(context)
+        return rendered
+
+
+class InnerJoin(Join):
+    def __init__(self, source: Fragment, on: Fragment) -> None:
+        super().__init__(source, on, kind="INNER")
+
+
+class LeftJoin(Join):
+    def __init__(self, source: Fragment, on: Fragment) -> None:
+        super().__init__(source, on, kind="LEFT")
+
+
+class RightJoin(Join):
+    def __init__(self, source: Fragment, on: Fragment) -> None:
+        super().__init__(source, on, kind="RIGHT")
+
+
+class FullJoin(Join):
+    def __init__(self, source: Fragment, on: Fragment) -> None:
+        super().__init__(source, on, kind="FULL")
+
+
+class CrossJoin(Join):
+    def __init__(self, source: Fragment) -> None:
+        super().__init__(source, kind="CROSS")
+
+
+@dataclass(frozen=True, init=False)
+class From(Fragment):
+    source: Fragment
+    joins: tuple[Join, ...]
+
+    def __init__(self, source: Fragment, *joins: Join) -> None:
+        _require_fragment(source, "From source")
+        for join in joins:
+            if not isinstance(join, Join):
+                raise TypeError("From join must be a Snowflake Join fragment")
+        object.__setattr__(self, "source", source)
+        object.__setattr__(self, "joins", joins)
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = "FROM " + self.source._render(context)
+        if self.joins:
+            rendered += " " + " ".join(join._render(context) for join in self.joins)
+        return rendered
 
 
 @dataclass(frozen=True)
@@ -137,3 +243,15 @@ class Offset(Fragment):
         if isinstance(self.count, int):
             return f"OFFSET {self.count}"
         return "OFFSET " + self.count._render(context)
+
+
+def _require_alias(alias: object, location: str) -> None:
+    if not isinstance(alias, str):
+        raise TypeError(f"{location} must be a string")
+    if not alias:
+        raise ValueError(f"{location} must not be empty")
+
+
+def _quote_alias(alias: str) -> str:
+    quote = '"'
+    return quote + alias.replace(quote, quote * 2) + quote
