@@ -10,6 +10,7 @@ from typing_extensions import override
 
 from vw.internal.normalize import (
     normalize_assignments,
+    normalize_column_constraints,
     normalize_into_columns,
     normalize_join_columns,
     normalize_value_rows,
@@ -18,14 +19,17 @@ from vw.internal.render import render_count
 from vw.internal.validate import validate_count
 from vw.oracle.core import (
     Column,
+    DataType,
     Expression,
     Fragment,
     Param,
     Table,
+    TypeSpec,
     _RenderContext,
     _require_expression,
     _require_fragment,
 )
+from vw.oracle.expressions import Raw
 
 if TYPE_CHECKING:
     from vw.oracle.query import Query
@@ -146,6 +150,93 @@ class Set(Fragment):
 
 
 @dataclass(frozen=True)
+class NotNull(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "NOT NULL"
+
+
+@dataclass(frozen=True)
+class PrimaryKey(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "PRIMARY KEY"
+
+
+@dataclass(frozen=True)
+class Unique(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "UNIQUE"
+
+
+@dataclass(frozen=True)
+class Default(Fragment):
+    expression: Raw
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.expression, Raw):
+            raise TypeError("Default expression must be a Raw fragment for Oracle")
+
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return f"DEFAULT {self.expression._render(context)}"
+
+
+@dataclass(frozen=True, init=False)
+class TableColumn(Fragment):
+    column: Column
+    type: str
+    constraints: tuple[Fragment, ...]
+
+    def __init__(
+        self,
+        name: str,
+        sql_type: DataType | TypeSpec,
+        *constraints: Fragment,
+        preserve_case: bool = False,
+    ) -> None:
+        if not isinstance(name, str):
+            raise TypeError("TableColumn name must be a string")
+        if not name:
+            raise ValueError("TableColumn name must not be empty")
+        if "." in name:
+            raise ValueError(f"TableColumn name must be unqualified: {name}")
+        if not isinstance(preserve_case, bool):
+            raise TypeError("preserve_case must be a bool")
+        column = Column(name, preserve_case=preserve_case)
+        if isinstance(sql_type, DataType):
+            normalized_type = TypeSpec(sql_type).render()
+        elif isinstance(sql_type, TypeSpec):
+            normalized_type = sql_type.render()
+        else:
+            raise TypeError("TableColumn type must be a Oracle DataType or TypeSpec")
+        normalized_constraints = normalize_column_constraints(
+            constraints,
+            dialect="Oracle",
+            allowed=(NotNull, PrimaryKey, Unique, Default),
+            allowed_names="NotNull, PrimaryKey, Unique, or Default",
+        )
+        object.__setattr__(self, "column", column)
+        object.__setattr__(self, "type", normalized_type)
+        object.__setattr__(self, "constraints", cast("tuple[Fragment, ...]", normalized_constraints))
+
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        rendered = f"{self.column._render(context)} {self.type}"
+        if self.constraints:
+            rendered += " " + " ".join(constraint._render(context) for constraint in self.constraints)
+        return rendered
+
+
+@dataclass(frozen=True)
+class IfNotExists(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "IF NOT EXISTS"
+
+
+@dataclass(frozen=True)
 class As(Fragment):
     expression: Fragment
     alias: str
@@ -179,6 +270,12 @@ class As(Fragment):
                 _SetOperation,
                 Using,
                 On,
+                TableColumn,
+                IfNotExists,
+                NotNull,
+                PrimaryKey,
+                Unique,
+                Default,
             ),
         ):
             raise ValueError("As expression must be an aliasable expression")
@@ -457,7 +554,29 @@ def _require_using_column(column: object, location: str) -> None:
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, FetchFirst, Offset, Join, On, Using, Into, Values, Set),
+        (
+            Distinct,
+            Select,
+            From,
+            Where,
+            Asc,
+            Desc,
+            OrderBy,
+            FetchFirst,
+            Offset,
+            Join,
+            On,
+            Using,
+            Into,
+            Values,
+            Set,
+            TableColumn,
+            IfNotExists,
+            NotNull,
+            PrimaryKey,
+            Unique,
+            Default,
+        ),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 

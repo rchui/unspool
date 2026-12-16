@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 from typing_extensions import override
 
-from vw.duckdb.core import Expression, _RenderContext, _require_expression
+from vw.duckdb.core import DataType, Expression, TypeSpec, _RenderContext, _require_expression
 from vw.internal.normalize import (
     normalize_arguments,
     normalize_case_branches,
@@ -27,7 +27,7 @@ from vw.internal.render import (
     render_not,
     render_operand,
 )
-from vw.internal.validate import normalize_cast_type, normalize_function_name
+from vw.internal.validate import normalize_function_name
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -537,17 +537,17 @@ class Case(Expression):
 @dataclass(frozen=True)
 class Cast(Expression):
     expression: Expression
-    type: str
+    type: DataType | TypeSpec
 
     def __post_init__(self) -> None:
         _require_expression(self.expression, "Cast expression")
-        normalized = normalize_cast_type(self.type, dialect="DuckDB")
-        object.__setattr__(self, "type", normalized)
+        if not isinstance(self.type, (DataType, TypeSpec)):
+            raise TypeError("Cast type must be a DuckDB DataType or TypeSpec")
 
     @override
     def _render(self, context: _RenderContext) -> str:
         expression = self.expression._render(context)
-        return f"CAST({expression} AS {self.type})"
+        return f"CAST({expression} AS {self.type.render()})"
 
 
 def _require_case_branch(branch: object, location: str) -> None:

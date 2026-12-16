@@ -107,11 +107,16 @@ Connector/Python](https://dev.mysql.com/doc/connector-python/en/connector-python
 [Oracle](https://python-oracledb.readthedocs.io/en/latest/user_guide/bind.html), and
 [ClickHouse](https://clickhouse-driver.readthedocs.io/en/latest/quickstart.html#parameters-binding).
 
-The same model covers `INSERT`, `UPDATE`, and `DELETE` (including ClickHouse
-`Alter` Update/Delete mutations) and should grow to cover other SQL
-statement families, including `CREATE`, using components that correspond to
-their dialect syntax. `DELETE` targets, aliases, extra `Using`/`From` sources,
-and `Returning` availability follow each dialect's syntax and capability gates.
+The same model covers `INSERT`, `UPDATE`, `DELETE`, and `CREATE TABLE`
+(including ClickHouse `Alter` Update/Delete mutations), using components that
+correspond to their dialect syntax, and should grow to cover other SQL
+statement families and DDL forms. Each dialect exports its own `DataType` enum
+of native SQL type names (with `TypeSpec` for numeric modifiers and supported
+array forms), used by `TableColumn` and `Cast`. `Create` targets a `Table` and composes `TableColumn`
+definitions with constraints and optional `IfNotExists`, gated per dialect;
+ClickHouse requires its `Engine` clause and rejects inline primary-key/unique
+constraints. `DELETE` targets, aliases, extra `Using`/`From` sources, and
+`Returning` availability follow each dialect's syntax and capability gates.
 Dialects can add or omit constructs according to their SQL support. The core
 package has no database driver dependencies; applications
 choose and install their own drivers, and the public APIs remain separated by

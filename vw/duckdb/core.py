@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any, ClassVar, Generic, Literal, TypeVar
 
 from typing_extensions import override
@@ -22,6 +23,72 @@ _POSITIONAL_STYLES = frozenset(
         ParamStyle.DOLLAR_NUMERIC,
     }
 )
+
+
+class DataType(Enum):
+    """DuckDB column and cast type names."""
+
+    INTEGER = "INTEGER"
+    BIGINT = "BIGINT"
+    SMALLINT = "SMALLINT"
+    TINYINT = "TINYINT"
+    DECIMAL = "DECIMAL"
+    DOUBLE = "DOUBLE"
+    REAL = "REAL"
+    BOOLEAN = "BOOLEAN"
+    TEXT = "TEXT"
+    VARCHAR = "VARCHAR"
+    CHAR = "CHAR"
+    DATE = "DATE"
+    TIME = "TIME"
+    TIMESTAMP = "TIMESTAMP"
+    TIMESTAMPTZ = "TIMESTAMPTZ"
+    BLOB = "BLOB"
+    JSON = "JSON"
+    UUID = "UUID"
+
+    TIMESTAMP_WITH_TIME_ZONE = "TIMESTAMP WITH TIME ZONE"
+
+    def render(self) -> str:
+        return self.value
+
+    def __call__(self, *modifiers: int) -> TypeSpec:
+        if not modifiers:
+            raise ValueError("DataType modifiers must not be empty")
+        return TypeSpec(self, modifiers)
+
+
+@dataclass(frozen=True)
+class TypeSpec:
+    """A DuckDB SQL type with optional numeric modifiers."""
+
+    base: DataType
+    modifiers: tuple[int, ...] = ()
+    arrays: int = 0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.base, DataType):
+            raise TypeError("TypeSpec base must be a DuckDB DataType")
+        for modifier in self.modifiers:
+            if isinstance(modifier, bool) or not isinstance(modifier, int):
+                raise TypeError("TypeSpec modifiers must be integers")
+            if modifier < 0:
+                raise ValueError("TypeSpec modifiers must be non-negative")
+        if isinstance(self.arrays, bool) or not isinstance(self.arrays, int):
+            raise TypeError("TypeSpec arrays must be an integer")
+        if self.arrays < 0:
+            raise ValueError("TypeSpec arrays must be non-negative")
+
+    def array(self) -> TypeSpec:
+        return TypeSpec(self.base, self.modifiers, self.arrays + 1)
+
+    def render(self) -> str:
+        if self.modifiers:
+            modifiers = ", ".join(str(modifier) for modifier in self.modifiers)
+            rendered = f"{self.base.value}({modifiers})"
+        else:
+            rendered = self.base.value
+        return rendered + "[]" * self.arrays
 
 
 @dataclass(frozen=True)
