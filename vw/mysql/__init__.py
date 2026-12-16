@@ -2,6 +2,7 @@
 
 from vw.mysql.clauses import As as As
 from vw.mysql.clauses import Asc as Asc
+from vw.mysql.clauses import Cascade as Cascade
 from vw.mysql.clauses import CrossJoin as CrossJoin
 from vw.mysql.clauses import Default as Default
 from vw.mysql.clauses import Desc as Desc
@@ -10,6 +11,7 @@ from vw.mysql.clauses import Except as Except
 from vw.mysql.clauses import From as From
 from vw.mysql.clauses import GroupBy as GroupBy
 from vw.mysql.clauses import Having as Having
+from vw.mysql.clauses import IfExists as IfExists
 from vw.mysql.clauses import IfNotExists as IfNotExists
 from vw.mysql.clauses import InnerJoin as InnerJoin
 from vw.mysql.clauses import Intersect as Intersect
@@ -26,6 +28,7 @@ from vw.mysql.clauses import Offset as Offset
 from vw.mysql.clauses import On as On
 from vw.mysql.clauses import OrderBy as OrderBy
 from vw.mysql.clauses import PrimaryKey as PrimaryKey
+from vw.mysql.clauses import Restrict as Restrict
 from vw.mysql.clauses import RightJoin as RightJoin
 from vw.mysql.clauses import Select as Select
 from vw.mysql.clauses import Set as Set
@@ -73,8 +76,10 @@ from vw.mysql.expressions import Subtract as Subtract
 from vw.mysql.expressions import When as When
 from vw.mysql.query import Create as Create
 from vw.mysql.query import Delete as Delete
+from vw.mysql.query import Drop as Drop
 from vw.mysql.query import Insert as Insert
 from vw.mysql.query import Query as Query
+from vw.mysql.query import Truncate as Truncate
 from vw.mysql.query import Update as Update
 from vw.mysql.query import render as render
 from vw.paramstyle import ParamStyle as ParamStyle

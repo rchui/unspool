@@ -47,7 +47,8 @@ assert positional.params == (True,)
 ```
 
 The same `paramstyle=` keyword is accepted by the `.render()` method on
-`Query`, `Insert`, `Update`, `Delete`, `Create`, and ClickHouse's `Alter`. Available
+`Query`, `Insert`, `Update`, `Delete`, `Create`, `Drop`, `Truncate`, and
+ClickHouse's `Alter`. Available
 styles are `QMARK` (`?`), `NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`),
 `PYFORMAT` (`%(name)s`), `DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`). Named styles return a
 `params` dict and reject duplicate names; positional styles return a `params`
@@ -200,6 +201,34 @@ statement = Create(
 assert statement.render().query == "CREATE TABLE `events` (`id` UInt64) ENGINE = MergeTree()"
 ```
 
+`Drop` is a top-level statement for `DROP TABLE`, composing a `Table` target
+with optional `IfExists`, `Cascade`, and `Restrict` clauses in any order:
+
+```python
+from vw.postgres import Cascade, Drop, IfExists, Table
+
+statement = Drop(IfExists(), Table("users"), Cascade())
+assert statement.render().query == 'DROP TABLE IF EXISTS "users" CASCADE'
+```
+
+`IfExists` is supported by every dialect except Oracle. `Cascade` and `Restrict`
+are supported by PostgreSQL, MySQL, DuckDB, and Snowflake; SQLite, SQL Server,
+Oracle, and ClickHouse reject them with a dialect-specific error. `Cascade` and
+`Restrict` cannot be combined.
+
+`Truncate` is a top-level statement for `TRUNCATE TABLE`, composing a single
+`Table` target:
+
+```python
+from vw.postgres import Table, Truncate
+
+statement = Truncate(Table("users"))
+assert statement.render().query == 'TRUNCATE TABLE "users"'
+```
+
+SQLite has no `TRUNCATE` statement and rejects `Truncate` with a
+dialect-specific error.
+
 Expressions include `Case` with `When` and optional `Else` branches, an optional
 leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
 scalar expression, as a derived table via `From(As(query, "alias"))`, or inside
@@ -211,8 +240,9 @@ Dialect notes:
 - MySQL requires 8.0+ for CTEs and 8.0.31+ for `INTERSECT`/`EXCEPT`.
 - Oracle provides `Minus` for its `MINUS` set operation and `FetchFirst` for
   its `FETCH FIRST` row limit.
-- SQL Server provides `FetchNext` for its `FETCH NEXT` row limit and treats CTE
-  names case-insensitively for duplicate detection.
+- SQL Server provides `FetchNext` for its `FETCH NEXT` row limit, requires SQL
+  Server 2016+ for `Drop` with `IfExists`, and treats CTE names
+  case-insensitively for duplicate detection.
 - ClickHouse does not support CTE column lists; `With` rejects them rather
   than emitting invalid SQL. `INTERSECT`, `EXCEPT`, and `WITH RECURSIVE`
   require current ClickHouse releases.

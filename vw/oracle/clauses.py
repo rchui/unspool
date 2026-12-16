@@ -237,6 +237,27 @@ class IfNotExists(Fragment):
 
 
 @dataclass(frozen=True)
+class IfExists(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "IF EXISTS"
+
+
+@dataclass(frozen=True)
+class Cascade(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "CASCADE"
+
+
+@dataclass(frozen=True)
+class Restrict(Fragment):
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "RESTRICT"
+
+
+@dataclass(frozen=True)
 class As(Fragment):
     expression: Fragment
     alias: str
@@ -272,6 +293,9 @@ class As(Fragment):
                 On,
                 TableColumn,
                 IfNotExists,
+                IfExists,
+                Cascade,
+                Restrict,
                 NotNull,
                 PrimaryKey,
                 Unique,
@@ -572,6 +596,9 @@ def _require_source(fragment: object, location: str) -> None:
             Set,
             TableColumn,
             IfNotExists,
+            IfExists,
+            Cascade,
+            Restrict,
             NotNull,
             PrimaryKey,
             Unique,

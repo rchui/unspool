@@ -2,6 +2,7 @@
 
 from vw.oracle.clauses import As as As
 from vw.oracle.clauses import Asc as Asc
+from vw.oracle.clauses import Cascade as Cascade
 from vw.oracle.clauses import CrossJoin as CrossJoin
 from vw.oracle.clauses import Default as Default
 from vw.oracle.clauses import Desc as Desc
@@ -11,6 +12,7 @@ from vw.oracle.clauses import From as From
 from vw.oracle.clauses import FullJoin as FullJoin
 from vw.oracle.clauses import GroupBy as GroupBy
 from vw.oracle.clauses import Having as Having
+from vw.oracle.clauses import IfExists as IfExists
 from vw.oracle.clauses import IfNotExists as IfNotExists
 from vw.oracle.clauses import InnerJoin as InnerJoin
 from vw.oracle.clauses import Intersect as Intersect
@@ -28,6 +30,7 @@ from vw.oracle.clauses import Offset as Offset
 from vw.oracle.clauses import On as On
 from vw.oracle.clauses import OrderBy as OrderBy
 from vw.oracle.clauses import PrimaryKey as PrimaryKey
+from vw.oracle.clauses import Restrict as Restrict
 from vw.oracle.clauses import RightJoin as RightJoin
 from vw.oracle.clauses import Select as Select
 from vw.oracle.clauses import Set as Set
@@ -75,8 +78,10 @@ from vw.oracle.expressions import Subtract as Subtract
 from vw.oracle.expressions import When as When
 from vw.oracle.query import Create as Create
 from vw.oracle.query import Delete as Delete
+from vw.oracle.query import Drop as Drop
 from vw.oracle.query import Insert as Insert
 from vw.oracle.query import Query as Query
+from vw.oracle.query import Truncate as Truncate
 from vw.oracle.query import Update as Update
 from vw.oracle.query import render as render
 from vw.paramstyle import ParamStyle as ParamStyle

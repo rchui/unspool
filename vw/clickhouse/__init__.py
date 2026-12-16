@@ -2,6 +2,7 @@
 
 from vw.clickhouse.clauses import As as As
 from vw.clickhouse.clauses import Asc as Asc
+from vw.clickhouse.clauses import Cascade as Cascade
 from vw.clickhouse.clauses import CrossJoin as CrossJoin
 from vw.clickhouse.clauses import Default as Default
 from vw.clickhouse.clauses import Delete as Delete
@@ -13,6 +14,7 @@ from vw.clickhouse.clauses import From as From
 from vw.clickhouse.clauses import FullJoin as FullJoin
 from vw.clickhouse.clauses import GroupBy as GroupBy
 from vw.clickhouse.clauses import Having as Having
+from vw.clickhouse.clauses import IfExists as IfExists
 from vw.clickhouse.clauses import IfNotExists as IfNotExists
 from vw.clickhouse.clauses import InnerJoin as InnerJoin
 from vw.clickhouse.clauses import Intersect as Intersect
@@ -30,6 +32,7 @@ from vw.clickhouse.clauses import Offset as Offset
 from vw.clickhouse.clauses import On as On
 from vw.clickhouse.clauses import OrderBy as OrderBy
 from vw.clickhouse.clauses import PrimaryKey as PrimaryKey
+from vw.clickhouse.clauses import Restrict as Restrict
 from vw.clickhouse.clauses import RightJoin as RightJoin
 from vw.clickhouse.clauses import Select as Select
 from vw.clickhouse.clauses import TableColumn as TableColumn
@@ -77,7 +80,9 @@ from vw.clickhouse.expressions import Subtract as Subtract
 from vw.clickhouse.expressions import When as When
 from vw.clickhouse.query import Alter as Alter
 from vw.clickhouse.query import Create as Create
+from vw.clickhouse.query import Drop as Drop
 from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query
+from vw.clickhouse.query import Truncate as Truncate
 from vw.clickhouse.query import render as render
 from vw.paramstyle import ParamStyle as ParamStyle

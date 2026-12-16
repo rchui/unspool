@@ -2,6 +2,7 @@
 
 from vw.duckdb.clauses import As as As
 from vw.duckdb.clauses import Asc as Asc
+from vw.duckdb.clauses import Cascade as Cascade
 from vw.duckdb.clauses import CrossJoin as CrossJoin
 from vw.duckdb.clauses import Default as Default
 from vw.duckdb.clauses import DefaultValues as DefaultValues
@@ -12,6 +13,7 @@ from vw.duckdb.clauses import From as From
 from vw.duckdb.clauses import FullJoin as FullJoin
 from vw.duckdb.clauses import GroupBy as GroupBy
 from vw.duckdb.clauses import Having as Having
+from vw.duckdb.clauses import IfExists as IfExists
 from vw.duckdb.clauses import IfNotExists as IfNotExists
 from vw.duckdb.clauses import InnerJoin as InnerJoin
 from vw.duckdb.clauses import Intersect as Intersect
@@ -29,6 +31,7 @@ from vw.duckdb.clauses import Offset as Offset
 from vw.duckdb.clauses import On as On
 from vw.duckdb.clauses import OrderBy as OrderBy
 from vw.duckdb.clauses import PrimaryKey as PrimaryKey
+from vw.duckdb.clauses import Restrict as Restrict
 from vw.duckdb.clauses import Returning as Returning
 from vw.duckdb.clauses import RightJoin as RightJoin
 from vw.duckdb.clauses import Select as Select
@@ -77,8 +80,10 @@ from vw.duckdb.expressions import Subtract as Subtract
 from vw.duckdb.expressions import When as When
 from vw.duckdb.query import Create as Create
 from vw.duckdb.query import Delete as Delete
+from vw.duckdb.query import Drop as Drop
 from vw.duckdb.query import Insert as Insert
 from vw.duckdb.query import Query as Query
+from vw.duckdb.query import Truncate as Truncate
 from vw.duckdb.query import Update as Update
 from vw.duckdb.query import render as render
 from vw.paramstyle import ParamStyle as ParamStyle

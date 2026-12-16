@@ -3,6 +3,7 @@
 from vw.paramstyle import ParamStyle as ParamStyle
 from vw.snowflake.clauses import As as As
 from vw.snowflake.clauses import Asc as Asc
+from vw.snowflake.clauses import Cascade as Cascade
 from vw.snowflake.clauses import CrossJoin as CrossJoin
 from vw.snowflake.clauses import Default as Default
 from vw.snowflake.clauses import Desc as Desc
@@ -12,6 +13,7 @@ from vw.snowflake.clauses import From as From
 from vw.snowflake.clauses import FullJoin as FullJoin
 from vw.snowflake.clauses import GroupBy as GroupBy
 from vw.snowflake.clauses import Having as Having
+from vw.snowflake.clauses import IfExists as IfExists
 from vw.snowflake.clauses import IfNotExists as IfNotExists
 from vw.snowflake.clauses import InnerJoin as InnerJoin
 from vw.snowflake.clauses import Intersect as Intersect
@@ -29,6 +31,7 @@ from vw.snowflake.clauses import Offset as Offset
 from vw.snowflake.clauses import On as On
 from vw.snowflake.clauses import OrderBy as OrderBy
 from vw.snowflake.clauses import PrimaryKey as PrimaryKey
+from vw.snowflake.clauses import Restrict as Restrict
 from vw.snowflake.clauses import RightJoin as RightJoin
 from vw.snowflake.clauses import Select as Select
 from vw.snowflake.clauses import Set as Set
@@ -76,7 +79,9 @@ from vw.snowflake.expressions import Subtract as Subtract
 from vw.snowflake.expressions import When as When
 from vw.snowflake.query import Create as Create
 from vw.snowflake.query import Delete as Delete
+from vw.snowflake.query import Drop as Drop
 from vw.snowflake.query import Insert as Insert
 from vw.snowflake.query import Query as Query
+from vw.snowflake.query import Truncate as Truncate
 from vw.snowflake.query import Update as Update
 from vw.snowflake.query import render as render

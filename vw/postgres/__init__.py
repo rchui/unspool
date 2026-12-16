@@ -3,6 +3,7 @@
 from vw.paramstyle import ParamStyle as ParamStyle
 from vw.postgres.clauses import As as As
 from vw.postgres.clauses import Asc as Asc
+from vw.postgres.clauses import Cascade as Cascade
 from vw.postgres.clauses import CrossJoin as CrossJoin
 from vw.postgres.clauses import Default as Default
 from vw.postgres.clauses import DefaultValues as DefaultValues
@@ -13,6 +14,7 @@ from vw.postgres.clauses import From as From
 from vw.postgres.clauses import FullJoin as FullJoin
 from vw.postgres.clauses import GroupBy as GroupBy
 from vw.postgres.clauses import Having as Having
+from vw.postgres.clauses import IfExists as IfExists
 from vw.postgres.clauses import IfNotExists as IfNotExists
 from vw.postgres.clauses import InnerJoin as InnerJoin
 from vw.postgres.clauses import Intersect as Intersect
@@ -30,6 +32,7 @@ from vw.postgres.clauses import Offset as Offset
 from vw.postgres.clauses import On as On
 from vw.postgres.clauses import OrderBy as OrderBy
 from vw.postgres.clauses import PrimaryKey as PrimaryKey
+from vw.postgres.clauses import Restrict as Restrict
 from vw.postgres.clauses import Returning as Returning
 from vw.postgres.clauses import RightJoin as RightJoin
 from vw.postgres.clauses import Select as Select
@@ -78,7 +81,9 @@ from vw.postgres.expressions import Subtract as Subtract
 from vw.postgres.expressions import When as When
 from vw.postgres.query import Create as Create
 from vw.postgres.query import Delete as Delete
+from vw.postgres.query import Drop as Drop
 from vw.postgres.query import Insert as Insert
 from vw.postgres.query import Query as Query
+from vw.postgres.query import Truncate as Truncate
 from vw.postgres.query import Update as Update
 from vw.postgres.query import render as render

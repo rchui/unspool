@@ -3,6 +3,7 @@
 from vw.paramstyle import ParamStyle as ParamStyle
 from vw.sqlserver.clauses import As as As
 from vw.sqlserver.clauses import Asc as Asc
+from vw.sqlserver.clauses import Cascade as Cascade
 from vw.sqlserver.clauses import CrossJoin as CrossJoin
 from vw.sqlserver.clauses import Default as Default
 from vw.sqlserver.clauses import DefaultValues as DefaultValues
@@ -14,6 +15,7 @@ from vw.sqlserver.clauses import From as From
 from vw.sqlserver.clauses import FullJoin as FullJoin
 from vw.sqlserver.clauses import GroupBy as GroupBy
 from vw.sqlserver.clauses import Having as Having
+from vw.sqlserver.clauses import IfExists as IfExists
 from vw.sqlserver.clauses import IfNotExists as IfNotExists
 from vw.sqlserver.clauses import InnerJoin as InnerJoin
 from vw.sqlserver.clauses import Intersect as Intersect
@@ -25,6 +27,7 @@ from vw.sqlserver.clauses import Offset as Offset
 from vw.sqlserver.clauses import On as On
 from vw.sqlserver.clauses import OrderBy as OrderBy
 from vw.sqlserver.clauses import PrimaryKey as PrimaryKey
+from vw.sqlserver.clauses import Restrict as Restrict
 from vw.sqlserver.clauses import RightJoin as RightJoin
 from vw.sqlserver.clauses import Select as Select
 from vw.sqlserver.clauses import Set as Set
@@ -71,7 +74,9 @@ from vw.sqlserver.expressions import Subtract as Subtract
 from vw.sqlserver.expressions import When as When
 from vw.sqlserver.query import Create as Create
 from vw.sqlserver.query import Delete as Delete
+from vw.sqlserver.query import Drop as Drop
 from vw.sqlserver.query import Insert as Insert
 from vw.sqlserver.query import Query as Query
+from vw.sqlserver.query import Truncate as Truncate
 from vw.sqlserver.query import Update as Update
 from vw.sqlserver.query import render as render

@@ -3,6 +3,7 @@
 from vw.paramstyle import ParamStyle as ParamStyle
 from vw.sqlite.clauses import As as As
 from vw.sqlite.clauses import Asc as Asc
+from vw.sqlite.clauses import Cascade as Cascade
 from vw.sqlite.clauses import CrossJoin as CrossJoin
 from vw.sqlite.clauses import Default as Default
 from vw.sqlite.clauses import DefaultValues as DefaultValues
@@ -13,6 +14,7 @@ from vw.sqlite.clauses import From as From
 from vw.sqlite.clauses import FullJoin as FullJoin
 from vw.sqlite.clauses import GroupBy as GroupBy
 from vw.sqlite.clauses import Having as Having
+from vw.sqlite.clauses import IfExists as IfExists
 from vw.sqlite.clauses import IfNotExists as IfNotExists
 from vw.sqlite.clauses import InnerJoin as InnerJoin
 from vw.sqlite.clauses import Intersect as Intersect
@@ -30,6 +32,7 @@ from vw.sqlite.clauses import Offset as Offset
 from vw.sqlite.clauses import On as On
 from vw.sqlite.clauses import OrderBy as OrderBy
 from vw.sqlite.clauses import PrimaryKey as PrimaryKey
+from vw.sqlite.clauses import Restrict as Restrict
 from vw.sqlite.clauses import Returning as Returning
 from vw.sqlite.clauses import RightJoin as RightJoin
 from vw.sqlite.clauses import Select as Select
@@ -78,7 +81,9 @@ from vw.sqlite.expressions import Subtract as Subtract
 from vw.sqlite.expressions import When as When
 from vw.sqlite.query import Create as Create
 from vw.sqlite.query import Delete as Delete
+from vw.sqlite.query import Drop as Drop
 from vw.sqlite.query import Insert as Insert
 from vw.sqlite.query import Query as Query
+from vw.sqlite.query import Truncate as Truncate
 from vw.sqlite.query import Update as Update
 from vw.sqlite.query import render as render

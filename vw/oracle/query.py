@@ -9,11 +9,13 @@ from typing_extensions import override
 
 from vw.oracle.clauses import (
     As,
+    Cascade,
     Default,
     FetchFirst,
     From,
     GroupBy,
     Having,
+    IfExists,
     IfNotExists,
     Into,
     Join,
@@ -22,6 +24,7 @@ from vw.oracle.clauses import (
     On,
     OrderBy,
     PrimaryKey,
+    Restrict,
     Select,
     Set,
     TableColumn,
@@ -99,6 +102,8 @@ class Query(Expression):
             for clause in self.clauses
         ):
             raise ValueError("Create clauses must be used with a Create statement")
+        if any(isinstance(clause, (IfExists, Cascade, Restrict)) for clause in self.clauses):
+            raise ValueError("Drop clauses must be used with a Drop statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -408,6 +413,95 @@ class Create:
         return f"CREATE TABLE {tables[0]._render(context)} ({rendered_columns})"
 
 
+@dataclass(frozen=True, init=False)
+class Drop:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Drop clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        tables: list[Table] = []
+        for clause in self.clauses:
+            if isinstance(clause, Table):
+                tables.append(clause)
+            elif isinstance(clause, IfExists):
+                raise ValueError("Oracle does not support IfExists clauses in Drop statements")
+            elif isinstance(clause, Cascade):
+                raise ValueError("Oracle does not support Cascade clauses in Drop statements")
+            elif isinstance(clause, Restrict):
+                raise ValueError("Oracle does not support Restrict clauses in Drop statements")
+            else:
+                raise ValueError(
+                    f"Drop does not support {type(clause).__name__} clauses; Drop requires exactly one Table target",
+                )
+        if not tables:
+            raise ValueError("Drop requires exactly one Table target")
+        if len(tables) > 1:
+            raise ValueError("Drop allows at most one Table target")
+        prefix = "DROP TABLE"
+        return f"{prefix} {tables[0]._render(context)}"
+
+
+@dataclass(frozen=True, init=False)
+class Truncate:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Truncate clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        tables: list[Table] = []
+        for clause in self.clauses:
+            if isinstance(clause, Table):
+                tables.append(clause)
+            else:
+                raise ValueError(
+                    f"Truncate does not support {type(clause).__name__} clauses; Truncate requires exactly one Table target",
+                )
+        if not tables:
+            raise ValueError("Truncate requires exactly one Table target")
+        if len(tables) > 1:
+            raise ValueError("Truncate allows at most one Table target")
+        return f"TRUNCATE TABLE {tables[0]._render(context)}"
+
+
 def _clause_order(clause: Fragment) -> int:
     for index, clause_type in enumerate(_CLAUSE_ORDER):
         if isinstance(clause, clause_type):
@@ -416,35 +510,35 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Update | Delete | Create) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Update | Delete | Create | Drop | Truncate) -> SQL[dict[str, Any]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update | Delete | Create, *, paramstyle: NamedParamStyle
+    statement: Query | Insert | Update | Delete | Create | Drop | Truncate, *, paramstyle: NamedParamStyle
 ) -> SQL[dict[str, Any]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update | Delete | Create, *, paramstyle: PositionalParamStyle
+    statement: Query | Insert | Update | Delete | Create | Drop | Truncate, *, paramstyle: PositionalParamStyle
 ) -> SQL[tuple[Any, ...]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update | Delete | Create,
+    statement: Query | Insert | Update | Delete | Create | Drop | Truncate,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Update | Delete | Create,
+    statement: Query | Insert | Update | Delete | Create | Drop | Truncate,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Update, Delete, Create)):
-        raise TypeError("render requires an Oracle Query, Insert, Update, Delete, or Create")
+    if not isinstance(statement, (Query, Insert, Update, Delete, Create, Drop, Truncate)):
+        raise TypeError("render requires an Oracle Query, Insert, Update, Delete, Create, Drop, or Truncate")
     return statement.render(paramstyle=paramstyle)
