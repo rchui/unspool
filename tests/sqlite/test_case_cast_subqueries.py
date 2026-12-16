@@ -9,20 +9,15 @@ import vw.sqlite as vw
 
 _QUOTE_OPEN = '"'
 _QUOTE_CLOSE = '"'
-_UPPER = False
 _PARAM_TEMPLATE = "?"
-_NAMED_PARAMS = False
 _CAST_AMOUNT = "NUMERIC(10, 2)"
 _CAST_QUANTITY = "INTEGER"
 _CAST_TIMESTAMP = "TEXT"
 _CAST_TAGS = "BLOB"
-_TABLE_ALIAS_USES_AS = True
 
 
 def _ident(name: str) -> str:
     parts = name.split(".")
-    if _UPPER:
-        parts = [part.upper() for part in parts]
     return ".".join(_QUOTE_OPEN + part + _QUOTE_CLOSE for part in parts)
 
 
@@ -30,17 +25,13 @@ def _param(name: str) -> str:
     return _PARAM_TEMPLATE.format(name)
 
 
-def _params(values: dict[str, object]) -> dict[str, object] | tuple[object, ...]:
-    if _NAMED_PARAMS:
-        return dict(values)
+def _params(values: dict[str, object]) -> tuple[object, ...]:
     return tuple(values.values())
 
 
 def _table_alias(expression: str, alias: str) -> str:
     quoted = _ident(alias)
-    if _TABLE_ALIAS_USES_AS:
-        return f"{expression} AS {quoted}"
-    return f"{expression} {quoted}"
+    return f"{expression} AS {quoted}"
 
 
 def describe_case_expressions() -> None:
@@ -85,12 +76,12 @@ def describe_case_expressions() -> None:
                 "other": "mid",
                 "status_active": "active",
                 "active_code": 1,
-            }
+            },
         )
 
     def it_accepts_case_branches_as_an_ordered_iterable_and_rejects_invalid_inputs() -> None:
         result = vw.Query(
-            vw.Select(vw.Case([vw.When(vw.IsNull(vw.Column("email")), vw.Param("missing", "none"))]))
+            vw.Select(vw.Case([vw.When(vw.IsNull(vw.Column("email")), vw.Param("missing", "none"))])),
         ).render()
         assert result.query == f"SELECT CASE WHEN {_ident('email')} IS NULL THEN {_param('missing')} END"
         assert result.params == _params({"missing": "none"})
@@ -100,17 +91,17 @@ def describe_case_expressions() -> None:
         with pytest.raises(TypeError, match="When or Else fragment"):
             vw.Case(
                 vw.When(vw.IsNull(vw.Column("email")), vw.Param("missing", "none")),
-                cast(vw.When, vw.Param("x", 1)),
+                cast("vw.When", vw.Param("x", 1)),
             )
         with pytest.raises(TypeError, match="ordered"):
             vw.Case(
                 cast(
-                    vw.When,
+                    "vw.When",
                     {vw.When(vw.IsNull(vw.Column("email")), vw.Param("missing", "none"))},
-                )
+                ),
             )
         with pytest.raises(TypeError):
-            vw.When(cast(vw.Expression, other.Column("x")), vw.Param("y", 1))
+            vw.When(cast("vw.Expression", other.Column("x")), vw.Param("y", 1))
         with pytest.raises(ValueError, match="at least one When branch"):
             vw.Case(vw.Else(vw.Param("x", 1)))
         with pytest.raises(ValueError, match="at most one Else"):
@@ -127,10 +118,10 @@ def describe_case_expressions() -> None:
         with pytest.raises(TypeError):
             vw.Case(
                 vw.When(vw.IsNull(vw.Column("x")), vw.Column("y")),
-                vw.Else(cast(vw.Expression, other.Param("x", 1))),
+                vw.Else(cast("vw.Expression", other.Param("x", 1))),
             )
         with pytest.raises(TypeError):
-            vw.Else(cast(vw.Expression, other.Param("x", 1)))
+            vw.Else(cast("vw.Expression", other.Param("x", 1)))
 
 
 def describe_cast_expressions() -> None:
@@ -144,7 +135,7 @@ def describe_cast_expressions() -> None:
                 ),
                 vw.As(vw.Cast(vw.Column("created_at"), _CAST_TIMESTAMP), "created_at"),
                 vw.Cast(vw.Column("tags"), _CAST_TAGS),
-            )
+            ),
         ).render()
 
         assert result.query == (
@@ -157,7 +148,7 @@ def describe_cast_expressions() -> None:
 
     def it_validates_cast_types_and_fragments() -> None:
         with pytest.raises(TypeError, match="Cast type must be a string"):
-            vw.Cast(vw.Column("amount"), cast(str, 1))
+            vw.Cast(vw.Column("amount"), cast("str", 1))  # ty: ignore[disjoint-cast]
         with pytest.raises(ValueError, match="must not be empty"):
             vw.Cast(vw.Column("amount"), "  ")
         for invalid in (
@@ -178,7 +169,7 @@ def describe_cast_expressions() -> None:
         with pytest.raises(ValueError, match="unterminated"):
             vw.Cast(vw.Column("amount"), "ENUM('a")
         with pytest.raises(TypeError):
-            vw.Cast(cast(vw.Expression, other.Column("amount")), "INTEGER")
+            vw.Cast(cast("vw.Expression", other.Column("amount")), "INTEGER")
 
 
 def describe_subqueries() -> None:
@@ -216,7 +207,7 @@ def describe_subqueries() -> None:
                         vw.From(vw.Table("orders")),
                         vw.Where(vw.Gt(vw.Column("total"), vw.Param("min_total", 100))),
                     ),
-                )
+                ),
             ),
         ).render()
         assert in_subquery.query == (
@@ -246,7 +237,7 @@ def describe_subqueries() -> None:
     def it_validates_subqueries_and_rejects_query_values_mixed_with_literals() -> None:
         query = vw.Query(vw.Select(vw.Column("id")), vw.From(vw.Table("users")))
         with pytest.raises(TypeError):
-            vw.In(vw.Column("id"), cast(vw.Query, other.Query(other.Select(other.Column("id")))))
+            vw.In(vw.Column("id"), cast("vw.Query", other.Query(other.Select(other.Column("id")))))
         with pytest.raises(ValueError, match="only value"):
             vw.In(vw.Column("id"), query, vw.Param("id2", 2))
 
@@ -263,7 +254,7 @@ def describe_exists() -> None:
                             vw.Select(vw.Raw("1")),
                             vw.From(vw.Table("orders")),
                             vw.Where(vw.Eq(vw.Column("orders.user_id"), vw.Column("users.id"))),
-                        )
+                        ),
                     ),
                     vw.Not(
                         vw.Exists(
@@ -271,10 +262,10 @@ def describe_exists() -> None:
                                 vw.Select(vw.Raw("1")),
                                 vw.From(vw.Table("bans")),
                                 vw.Where(vw.Eq(vw.Column("bans.user_id"), vw.Column("users.id"))),
-                            )
-                        )
+                            ),
+                        ),
                     ),
-                )
+                ),
             ),
         ).render()
 
@@ -289,6 +280,6 @@ def describe_exists() -> None:
 
     def it_validates_exists_queries() -> None:
         with pytest.raises(TypeError):
-            vw.Exists(cast(vw.Query, other.Query(other.Select(other.Column("id")))))
+            vw.Exists(cast("vw.Query", other.Query(other.Select(other.Column("id")))))
         with pytest.raises(TypeError):
-            vw.Exists(cast(vw.Query, vw.Column("id")))
+            vw.Exists(cast("vw.Query", vw.Column("id")))

@@ -121,9 +121,9 @@ def describe_insert() -> None:
 
     def it_validates_into_inputs() -> None:
         with pytest.raises(TypeError, match="Table fragment"):
-            vw.Into(cast(vw.Fragment, vw.Column("id")))
+            vw.Into(cast("vw.Fragment", vw.Column("id")))
         with pytest.raises(TypeError, match="Into column"):
-            vw.Into(vw.Table("users"), cast(vw.Fragment, other.Column("id")))
+            vw.Into(vw.Table("users"), cast("vw.Fragment", other.Column("id")))
         with pytest.raises(ValueError, match="unqualified"):
             vw.Into(vw.Table("users"), vw.Column("users.id"))
         with pytest.raises(TypeError, match="either positionally or by keyword"):
@@ -163,9 +163,9 @@ def describe_insert() -> None:
                 vw.Values(vw.Param("id", 2)),
             ).render()
         with pytest.raises(TypeError, match="Insert clause"):
-            vw.Insert(cast(vw.Fragment, other.Into(other.Table("users"))))
+            vw.Insert(cast("vw.Fragment", other.Into(other.Table("users"))))
         with pytest.raises(TypeError, match="fragment"):
-            vw.Query(cast(vw.Fragment, vw.Insert(vw.Into(vw.Table("users")))))
+            vw.Query(cast("vw.Fragment", vw.Insert(vw.Into(vw.Table("users")))))
         with pytest.raises(ValueError, match="Insert statement"):
             vw.Query(vw.Select(vw.Column("id")), vw.Values(vw.Param("id", 1))).render()
         with pytest.raises(ValueError, match="Insert statement"):
@@ -175,4 +175,4 @@ def describe_insert() -> None:
         with pytest.raises(ValueError, match="same number"):
             vw.Values((vw.Param("a", 1),), (vw.Param("b", 2), vw.Param("c", 3)))
         with pytest.raises(TypeError, match="expression"):
-            vw.Values((vw.Param("a", 1),), cast(vw.Expression, other.Param("b", 2)))
+            vw.Values((vw.Param("a", 1),), cast("vw.Expression", other.Param("b", 2)))

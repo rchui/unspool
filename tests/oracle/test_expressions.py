@@ -18,7 +18,7 @@ def describe_expressions() -> None:
                     vw.Ne(vw.Column("status"), vw.Param("status", "deleted")),
                     vw.Gt(vw.Column("age"), vw.Param("min_age", 17)),
                     vw.Lte(vw.Column("age"), vw.Param("max_age", 65)),
-                )
+                ),
             ),
         )
 
@@ -42,7 +42,7 @@ def describe_expressions() -> None:
                             vw.Lte(vw.Column("score"), vw.Param("max_score", 30)),
                         ),
                     ),
-                )
+                ),
             ),
         )
 
@@ -67,8 +67,8 @@ def describe_expressions() -> None:
                     vw.Or(
                         vw.IsNull(vw.Column("email")),
                         vw.Eq(vw.Column("active"), vw.Param("active", False)),
-                    )
-                )
+                    ),
+                ),
             ),
         ).render()
         assert grouped.query == ('SELECT "ID" WHERE NOT ("EMAIL" IS NULL OR "ACTIVE" = :active)')
@@ -82,7 +82,7 @@ def describe_expressions() -> None:
                     vw.Column("id"),
                     vw.Param("id1", 1),
                     vw.Param("id2", 2),
-                )
+                ),
             ),
         ).render()
         assert variadic.query == 'SELECT "ID" WHERE "ID" IN (:id1, :id2)'
@@ -122,39 +122,39 @@ def describe_expressions() -> None:
 
     def it_rejects_unordered_or_invalid_in_and_combinator_inputs() -> None:
         with pytest.raises(TypeError, match="ordered"):
-            vw.In(vw.Column("id"), cast(vw.Expression, {vw.Param("id", 1)}))
+            vw.In(vw.Column("id"), cast("vw.Expression", {vw.Param("id", 1)}))
         with pytest.raises(TypeError, match="ordered"):
-            vw.And(cast(vw.Expression, {vw.IsNull(vw.Column("deleted_at"))}))
+            vw.And(cast("vw.Expression", {vw.IsNull(vw.Column("deleted_at"))}))
         with pytest.raises(TypeError, match="In values must be"):
-            vw.In(vw.Column("id"), values=cast(vw.Expression, "ab"))
+            vw.In(vw.Column("id"), values=cast("vw.Expression", "ab"))  # ty: ignore[disjoint-cast]
         with pytest.raises(TypeError, match="In values must be"):
-            vw.In(vw.Column("id"), values=cast(vw.Expression, 5))
+            vw.In(vw.Column("id"), values=cast("vw.Expression", 5))  # ty: ignore[disjoint-cast]
         with pytest.raises(TypeError, match="And conditions must be"):
-            vw.And(cast(vw.Expression, "ab"))
+            vw.And(cast("vw.Expression", "ab"))  # ty: ignore[disjoint-cast]
 
     def it_rejects_foreign_fragments_in_expressions() -> None:
         with pytest.raises(TypeError):
-            vw.Ne(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
+            vw.Ne(vw.Column("id"), cast("vw.Expression", other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Lt(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
+            vw.Lt(vw.Column("id"), cast("vw.Expression", other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Lte(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
+            vw.Lte(vw.Column("id"), cast("vw.Expression", other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Gt(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
+            vw.Gt(vw.Column("id"), cast("vw.Expression", other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.Gte(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
+            vw.Gte(vw.Column("id"), cast("vw.Expression", other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.And(cast(vw.Expression, other.Column("id")))
+            vw.And(cast("vw.Expression", other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Or(cast(vw.Expression, other.Column("id")))
+            vw.Or(cast("vw.Expression", other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Not(cast(vw.Expression, other.Column("id")))
+            vw.Not(cast("vw.Expression", other.Column("id")))
         with pytest.raises(TypeError):
-            vw.In(cast(vw.Expression, other.Column("id")), vw.Param("id", 1))
+            vw.In(cast("vw.Expression", other.Column("id")), vw.Param("id", 1))
         with pytest.raises(TypeError):
-            vw.In(vw.Column("id"), cast(vw.Expression, other.Param("id", 1)))
+            vw.In(vw.Column("id"), cast("vw.Expression", other.Param("id", 1)))
         with pytest.raises(TypeError):
-            vw.IsNull(cast(vw.Expression, other.Column("id")))
+            vw.IsNull(cast("vw.Expression", other.Column("id")))
 
     def it_renders_like_and_is_not_null_predicates() -> None:
         result = vw.Query(
@@ -164,7 +164,7 @@ def describe_expressions() -> None:
                 vw.And(
                     vw.Like(vw.Column("email"), vw.Param("pattern", "%@example.com")),
                     vw.IsNotNull(vw.Column("email")),
-                )
+                ),
             ),
         ).render()
 
@@ -178,7 +178,7 @@ def describe_expressions() -> None:
                     vw.Column("name"),
                     vw.Param("pattern", "a!_%"),
                     escape=vw.Param("escape", "!"),
-                )
+                ),
             ),
         ).render()
         assert escaped.query == 'SELECT "ID" WHERE "NAME" LIKE :pattern ESCAPE :escape'
@@ -193,7 +193,7 @@ def describe_expressions() -> None:
                     vw.Column("age"),
                     vw.Param("min_age", 18),
                     vw.Param("max_age", 65),
-                )
+                ),
             ),
         ).render()
 
@@ -214,7 +214,7 @@ def describe_expressions() -> None:
                 vw.Eq(
                     vw.Add(vw.Column("price"), vw.Column("tax")),
                     vw.Param("total", 10),
-                )
+                ),
             ),
         ).render()
 
@@ -238,7 +238,7 @@ def describe_expressions() -> None:
             vw.Select(
                 vw.Add(vw.Column("a"), vw.Add(vw.Column("b"), vw.Column("c"))),
                 vw.Multiply(vw.Column("a"), vw.Multiply(vw.Column("b"), vw.Column("c"))),
-            )
+            ),
         ).render()
         assert grouped_right.query == 'SELECT "A" + ("B" + "C"), "A" * ("B" * "C")'
 
@@ -256,7 +256,7 @@ def describe_expressions() -> None:
                         ),
                         vw.Param("z", 4),
                     ),
-                )
+                ),
             ),
         ).render()
 
@@ -273,7 +273,7 @@ def describe_expressions() -> None:
                 ),
                 vw.As(vw.Function("lower", vw.Column("email")), "email"),
                 vw.As(vw.Function("now"), "called_at"),
-            )
+            ),
         ).render()
 
         assert (
@@ -292,33 +292,33 @@ def describe_expressions() -> None:
         with pytest.raises(ValueError, match="Raw sql must not be empty"):
             vw.Raw(" ")
         with pytest.raises(TypeError, match="Raw sql must be a string"):
-            vw.Raw(cast(str, 1))
+            vw.Raw(cast("str", 1))  # ty: ignore[disjoint-cast]
         with pytest.raises(ValueError, match="valid SQL function identifier"):
             vw.Function("bad name")
         with pytest.raises(ValueError, match="valid SQL function identifier"):
             vw.Function("lower; DROP TABLE users")
         with pytest.raises(TypeError, match="Function name must be a string"):
-            vw.Function(cast(str, 1))
+            vw.Function(cast("str", 1))  # ty: ignore[disjoint-cast]
 
     def it_rejects_foreign_fragments_in_new_expressions() -> None:
         with pytest.raises(TypeError):
-            vw.Like(vw.Column("email"), cast(vw.Expression, other.Param("pattern", "%")))
+            vw.Like(vw.Column("email"), cast("vw.Expression", other.Param("pattern", "%")))
         with pytest.raises(TypeError):
-            vw.Like(vw.Column("email"), vw.Param("pattern", "%"), escape=cast(vw.Expression, other.Raw("'!'")))
+            vw.Like(vw.Column("email"), vw.Param("pattern", "%"), escape=cast("vw.Expression", other.Raw("'!'")))
         with pytest.raises(TypeError):
-            vw.Between(vw.Column("age"), vw.Param("low", 1), cast(vw.Expression, other.Param("high", 2)))
+            vw.Between(vw.Column("age"), vw.Param("low", 1), cast("vw.Expression", other.Param("high", 2)))
         with pytest.raises(TypeError):
-            vw.IsNotNull(cast(vw.Expression, other.Column("email")))
+            vw.IsNotNull(cast("vw.Expression", other.Column("email")))
         with pytest.raises(TypeError):
-            vw.Add(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+            vw.Add(vw.Column("a"), cast("vw.Expression", other.Param("b", 1)))
         with pytest.raises(TypeError):
-            vw.Subtract(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+            vw.Subtract(vw.Column("a"), cast("vw.Expression", other.Param("b", 1)))
         with pytest.raises(TypeError):
-            vw.Multiply(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+            vw.Multiply(vw.Column("a"), cast("vw.Expression", other.Param("b", 1)))
         with pytest.raises(TypeError):
-            vw.Divide(vw.Column("a"), cast(vw.Expression, other.Param("b", 1)))
+            vw.Divide(vw.Column("a"), cast("vw.Expression", other.Param("b", 1)))
         with pytest.raises(TypeError):
-            vw.Function("lower", cast(vw.Expression, other.Column("email")))
+            vw.Function("lower", cast("vw.Expression", other.Column("email")))
 
     def it_covers_additional_precedence_and_composition_cases() -> None:
         not_query = vw.Query(
@@ -331,17 +331,17 @@ def describe_expressions() -> None:
                             vw.Column("age"),
                             vw.Param("lo", 1),
                             vw.Param("hi", 9),
-                        )
+                        ),
                     ),
                     vw.Not(
                         vw.In(
                             vw.Column("id"),
                             vw.Param("id1", 1),
                             vw.Param("id2", 2),
-                        )
+                        ),
                     ),
                     vw.Not(vw.IsNotNull(vw.Column("email"))),
-                )
+                ),
             ),
         ).render()
         assert (
@@ -359,7 +359,7 @@ def describe_expressions() -> None:
                         vw.Raw("y < 2"),
                         vw.Eq(vw.Column("z"), vw.Param("z", 3)),
                     ),
-                )
+                ),
             ),
         ).render()
         assert raw_bool.query == 'SELECT "ID" WHERE (x > 1) AND ((y < 2) OR "Z" = :z)'
@@ -380,7 +380,7 @@ def describe_expressions() -> None:
                         ),
                         vw.IsNull(vw.Column("discount")),
                     ),
-                )
+                ),
             ),
         ).render()
         assert (
@@ -397,8 +397,8 @@ def describe_expressions() -> None:
                         [vw.Column("nickname"), vw.Param("fallback", "anon")],
                     ),
                     "name",
-                )
-            )
+                ),
+            ),
         ).render()
         assert function_iter.query == 'SELECT coalesce("NICKNAME", :fallback) AS "NAME"'
         assert function_iter.params == {"fallback": "anon"}
@@ -408,13 +408,13 @@ def describe_expressions() -> None:
 
     def it_rejects_clause_fragments_in_expressions() -> None:
         with pytest.raises(TypeError):
-            vw.Add(cast(vw.Expression, vw.As(vw.Column("a"), "x")), vw.Column("b"))
+            vw.Add(cast("vw.Expression", vw.As(vw.Column("a"), "x")), vw.Column("b"))
         with pytest.raises(TypeError):
-            vw.Function("lower", cast(vw.Expression, vw.Select(vw.Column("a"))))
+            vw.Function("lower", cast("vw.Expression", vw.Select(vw.Column("a"))))
         with pytest.raises(TypeError):
-            vw.Like(vw.Column("email"), cast(vw.Expression, vw.From(vw.Table("users"))))
+            vw.Like(vw.Column("email"), cast("vw.Expression", vw.From(vw.Table("users"))))
         with pytest.raises(TypeError):
-            vw.And(cast(vw.Expression, vw.Where(vw.Eq(vw.Column("a"), vw.Param("x", 1)))))
+            vw.And(cast("vw.Expression", vw.Where(vw.Eq(vw.Column("a"), vw.Param("x", 1)))))
 
     def it_renders_nested_modulo_function() -> None:
         result = vw.Query(
@@ -427,7 +427,7 @@ def describe_expressions() -> None:
                     vw.Modulo(vw.Column("a"), vw.Param("m2", 4)),
                     vw.Column("b"),
                 ),
-            )
+            ),
         ).render()
         assert result.query == 'SELECT MOD("A", :m) + "B", MOD("A", :m2) * "B"'
         assert result.params == {"m": 3, "m2": 4}

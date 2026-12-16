@@ -38,7 +38,7 @@ def describe_update() -> None:
                 [
                     (vw.Column("email"), vw.Param("email", "a@example.com")),
                     (vw.Column("active"), vw.Param("active", False)),
-                ]
+                ],
             ),
             vw.Where(vw.Eq(vw.Column("id"), vw.Param("id", 1))),
         ).render()
@@ -107,17 +107,17 @@ def describe_update() -> None:
         with pytest.raises(ValueError, match="requires at least one assignment"):
             vw.Set()
         with pytest.raises(TypeError, match="Column fragment"):
-            vw.Set(cast(vw.Fragment, vw.Param("a", 1)), vw.Param("b", 2))
+            vw.Set(cast("vw.Fragment", vw.Param("a", 1)), vw.Param("b", 2))
         with pytest.raises(TypeError, match="expression"):
-            vw.Set(vw.Column("email"), cast(vw.Expression, other.Column("active")))
+            vw.Set(vw.Column("email"), cast("vw.Expression", other.Column("active")))
         with pytest.raises(ValueError, match="unqualified"):
             vw.Set(vw.Column("users.email"), vw.Param("email", "a@example.com"))
         with pytest.raises(ValueError, match="Duplicate Set column"):
             vw.Set(vw.Column("email"), vw.Param("a", 1), vw.Column("email"), vw.Param("b", 2))
         with pytest.raises(TypeError, match="Update clause"):
-            vw.Update(cast(vw.Fragment, other.Table("users")))
+            vw.Update(cast("vw.Fragment", other.Table("users")))
         with pytest.raises(TypeError, match="fragment"):
-            vw.Query(cast(vw.Fragment, vw.Update(vw.Table("users"))))
+            vw.Query(cast("vw.Fragment", vw.Update(vw.Table("users"))))
         with pytest.raises(ValueError, match="Update statement"):
             vw.Query(
                 vw.Select(vw.Column("id")),

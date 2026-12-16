@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar, Protocol
 
 RAW_PRECEDENCE = 0
 OR_PRECEDENCE = 1
@@ -13,7 +13,15 @@ ADDITIVE_PRECEDENCE = 5
 MULTIPLICATIVE_PRECEDENCE = 6
 
 
-def render_count(count: Any, context: Any) -> str:
+class _Renderable(Protocol):
+    def _render(self, context: Any) -> str: ...
+
+
+class _PrecedenceRenderable(_Renderable, Protocol):
+    __precedence__: ClassVar[int | None]
+
+
+def render_count(count: int | _Renderable, context: Any) -> str:
     """Render a validated non-negative count or bound parameter."""
     if isinstance(count, bool):
         raise TypeError("count must be a non-negative integer or Param")
@@ -22,7 +30,7 @@ def render_count(count: Any, context: Any) -> str:
     return count._render(context)
 
 
-def render_boolean_operand(context: Any, condition: Any, parent_precedence: int) -> str:
+def render_boolean_operand(context: Any, condition: _PrecedenceRenderable, parent_precedence: int) -> str:
     rendered = condition._render(context)
     precedence = condition.__precedence__
     if precedence is None or precedence >= COMPARISON_PRECEDENCE or precedence == NOT_PRECEDENCE:
@@ -32,7 +40,7 @@ def render_boolean_operand(context: Any, condition: Any, parent_precedence: int)
     return rendered
 
 
-def render_not(context: Any, condition: Any) -> str:
+def render_not(context: Any, condition: _PrecedenceRenderable) -> str:
     rendered = condition._render(context)
     precedence = condition.__precedence__
     if precedence is not None and precedence < NOT_PRECEDENCE:
@@ -42,7 +50,7 @@ def render_not(context: Any, condition: Any) -> str:
 
 def render_operand(
     context: Any,
-    expression: Any,
+    expression: _PrecedenceRenderable,
     parent_precedence: int,
     *,
     wrap_equal: bool = False,
@@ -58,8 +66,8 @@ def render_operand(
 
 def render_binary(
     context: Any,
-    left: Any,
-    right: Any,
+    left: _PrecedenceRenderable,
+    right: _PrecedenceRenderable,
     operator: str,
     precedence: int,
 ) -> str:

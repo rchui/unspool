@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from typing_extensions import override
+
 from vw.mysql.clauses import (
     As,
     From,
@@ -48,6 +50,7 @@ class Query(Expression):
             _require_fragment(clause, "Query clause")
         object.__setattr__(self, "clauses", clauses)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"({self._render_in_context(context)})"
 
@@ -118,7 +121,7 @@ def _plan_insert(clauses: tuple[Fragment, ...]) -> _InsertPlan:
     if selects:
         if values_clauses:
             raise ValueError("Insert cannot combine Select with Values or DefaultValues")
-        return _InsertPlan(into, with_clause, rest, "select", False)
+        return _InsertPlan(into, with_clause, rest, "select", with_before_insert=False)
 
     if not values_clauses:
         raise ValueError("Insert requires Values, DefaultValues, or Select")
@@ -131,7 +134,7 @@ def _plan_insert(clauses: tuple[Fragment, ...]) -> _InsertPlan:
         rows = values_clause.rows
         if len(rows[0]) != len(into.columns):
             raise ValueError("Values row width must match Into column count")
-    return _InsertPlan(into, with_clause, rest, "values", False)
+    return _InsertPlan(into, with_clause, rest, "values", with_before_insert=False)
 
 
 @dataclass(frozen=True, init=False)
@@ -199,7 +202,7 @@ class Update:
                 wheres.append(clause)
             else:
                 raise ValueError(
-                    f"Update does not support {type(clause).__name__} clauses; Update requires exactly one Table target"
+                    f"Update does not support {type(clause).__name__} clauses; Update requires exactly one Table target",
                 )
         if not targets:
             raise ValueError("Update requires exactly one Table target")

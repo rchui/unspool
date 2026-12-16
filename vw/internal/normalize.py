@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Set
+from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Set as AbstractSet
 from typing import Any
 
 
 def _require_ordered(value: object, *, name: str) -> None:
-    if isinstance(value, Set):
+    if isinstance(value, AbstractSet):
         raise TypeError(f"{name} must be ordered; set inputs are not supported")
     if isinstance(value, Mapping):
         raise TypeError(f"{name} must be ordered; mapping inputs are not supported")
@@ -39,8 +40,6 @@ def normalize_in_values(
     elif isinstance(source, Iterable):
         _require_ordered(source, name="In values")
         raw = tuple(source)
-    elif source is items:
-        raw = items
     else:
         raise TypeError(f"In values must be {dialect} fragments or an ordered iterable of them")
 
@@ -139,7 +138,8 @@ def normalize_value_rows(
             if all(isinstance(item, expression_type) for item in source_items):
                 candidates = (source_items,)
             elif all(
-                not isinstance(item, (str, bytes, Mapping, Set)) and isinstance(item, Iterable) for item in source_items
+                not isinstance(item, (str, bytes, Mapping, AbstractSet)) and isinstance(item, Iterable)
+                for item in source_items
             ):
                 candidates = source_items
             else:
@@ -191,7 +191,7 @@ def normalize_assignments(
 
     if isinstance(source, (str, bytes)):
         raise TypeError("Set assignments must be ordered (Column, expression) pairs")
-    if isinstance(source, Mapping) or isinstance(source, Set):
+    if isinstance(source, (Mapping, AbstractSet)):
         raise TypeError("Set assignments must be ordered; mapping and set inputs are not supported")
     if not isinstance(source, Iterable):
         raise TypeError("Set assignments must be ordered (Column, expression) pairs")
@@ -219,7 +219,7 @@ def normalize_assignments(
     normalized: list[tuple[Any, Any]] = []
     seen: set[str] = set()
     for candidate in candidates:
-        if isinstance(candidate, (str, bytes, Mapping, Set)) or not isinstance(candidate, Iterable):
+        if isinstance(candidate, (str, bytes, Mapping, AbstractSet)) or not isinstance(candidate, Iterable):
             raise TypeError("Each Set assignment must be a (Column, expression) pair")
         pair = tuple(candidate)
         if len(pair) != 2:

@@ -16,7 +16,7 @@ def describe_core() -> None:
                 vw.Param("bad name", 1),
                 vw.Param("same", 2),
                 vw.Param("same", 3),
-            )
+            ),
         ).render()
 
         assert result.query == "SELECT ?, ?, ?"

@@ -1425,6 +1425,9 @@ wheels = [
 name = "vw"
 version = "0.0.2"
 source = { editable = "." }
+dependencies = [
+    { name = "typing-extensions" },
+]
 
 [package.optional-dependencies]
 clickhouse = [
@@ -1469,6 +1472,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'" },
     { name = "pyodbc", marker = "extra == 'sqlserver'" },
     { name = "snowflake-connector-python", marker = "extra == 'snowflake'" },
+    { name = "typing-extensions", specifier = ">=4.12" },
 ]
 provides-extras = ["postgres", "mysql", "duckdb", "snowflake", "sqlserver", "oracle", "clickhouse"]
 

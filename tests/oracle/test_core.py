@@ -40,9 +40,9 @@ def describe_core() -> None:
 
     def it_validates_preserve_case_flags() -> None:
         with pytest.raises(TypeError, match="preserve_case must be a bool"):
-            vw.Column("id", preserve_case=cast(bool, "yes"))
+            vw.Column("id", preserve_case=cast("bool", "yes"))  # ty: ignore[disjoint-cast]
         with pytest.raises(TypeError, match="preserve_case must be a bool"):
-            vw.Table("users", preserve_case=cast(bool, 1))
+            vw.Table("users", preserve_case=cast("bool", 1))  # ty: ignore[disjoint-cast]
 
     def it_rejects_invalid_parameter_names() -> None:
         query = vw.Query(vw.Select(vw.Param("bad name", 1)))
