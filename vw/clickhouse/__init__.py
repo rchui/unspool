@@ -26,6 +26,7 @@ from vw.clickhouse.clauses import On as On
 from vw.clickhouse.clauses import OrderBy as OrderBy
 from vw.clickhouse.clauses import RightJoin as RightJoin
 from vw.clickhouse.clauses import Select as Select
+from vw.clickhouse.clauses import Set as Set
 from vw.clickhouse.clauses import Union as Union
 from vw.clickhouse.clauses import UnionAll as UnionAll
 from vw.clickhouse.clauses import Using as Using
@@ -66,3 +67,4 @@ from vw.clickhouse.expressions import Subtract as Subtract
 from vw.clickhouse.expressions import When as When
 from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query
+from vw.clickhouse.query import Update as Update

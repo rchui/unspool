@@ -23,8 +23,11 @@ This keeps dialect-specific capabilities visible, avoids losing syntax during
 translation, and lets users rely on database-specific features when needed.
 Shared code is appropriate for mechanics that truly match across dialects;
 syntax nodes should remain dialect-specific when their meaning or rendering
-differs. Static typing should make it difficult to combine components from
-different dialects accidentally.
+differs. Shared internals live under `vw/internal/` and are limited to
+dialect-agnostic argument normalization, validation, and rendering mechanics;
+clause/statement planning and rendering stay in each `vw/<dialect>/` package.
+Static typing should make it difficult to combine components from different
+dialects accidentally.
 
 ## Composition model
 
@@ -91,9 +94,9 @@ Connector/Python](https://dev.mysql.com/doc/connector-python/en/connector-python
 [Oracle](https://python-oracledb.readthedocs.io/en/latest/user_guide/bind.html), and
 [ClickHouse](https://clickhouse-driver.readthedocs.io/en/latest/quickstart.html#parameters-binding).
 
-The same model should grow to cover other SQL statement families, including
-`INSERT`, `UPDATE`, and `CREATE`, using components that correspond to their
-dialect syntax. Dialects can add or omit constructs according to their SQL
+The same model covers `INSERT` and `UPDATE` and should grow to cover other SQL
+statement families, including `DELETE` and `CREATE`, using components that
+correspond to their dialect syntax. Dialects can add or omit constructs according to their SQL
 support. Optional package extras can install dialect-specific dependencies;
 the public APIs remain separated by dialect module/package.
 

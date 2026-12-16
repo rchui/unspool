@@ -25,8 +25,10 @@ from vw.duckdb.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.duckdb.clauses import Offset as Offset
 from vw.duckdb.clauses import On as On
 from vw.duckdb.clauses import OrderBy as OrderBy
+from vw.duckdb.clauses import Returning as Returning
 from vw.duckdb.clauses import RightJoin as RightJoin
 from vw.duckdb.clauses import Select as Select
+from vw.duckdb.clauses import Set as Set
 from vw.duckdb.clauses import Union as Union
 from vw.duckdb.clauses import UnionAll as UnionAll
 from vw.duckdb.clauses import Using as Using
@@ -67,3 +69,4 @@ from vw.duckdb.expressions import Subtract as Subtract
 from vw.duckdb.expressions import When as When
 from vw.duckdb.query import Insert as Insert
 from vw.duckdb.query import Query as Query
+from vw.duckdb.query import Update as Update

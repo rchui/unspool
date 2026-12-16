@@ -6,13 +6,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from vw._args import (
+from vw.internal.normalize import (
+    normalize_assignments,
     normalize_into_columns,
     normalize_value_rows,
-    render_count,
-    resolve_join_condition,
-    validate_count,
 )
+from vw.internal.render import render_count
+from vw.internal.validate import validate_count
 from vw.sqlserver.core import (
     Column,
     Expression,
@@ -113,6 +113,28 @@ class DefaultValues(Fragment):
         return "DEFAULT VALUES"
 
 
+@dataclass(frozen=True, init=False)
+class Set(Fragment):
+    assignments: tuple[tuple[Column, Expression], ...]
+
+    def __init__(self, *items: object, assignments: object | None = None) -> None:
+        normalized = normalize_assignments(
+            items,
+            assignments,
+            dialect="SQL Server",
+            column_type=Column,
+            require_expression=_require_expression,
+            name_key=lambda column: column.name.casefold(),
+        )
+        object.__setattr__(self, "assignments", normalized)
+
+    def _render_assignments(self, context: _RenderContext) -> str:
+        return ", ".join(f"{column._render(context)} = {value._render(context)}" for column, value in self.assignments)
+
+    def _render(self, context: _RenderContext) -> str:
+        return "SET " + self._render_assignments(context)
+
+
 @dataclass(frozen=True)
 class As(Fragment):
     expression: Fragment
@@ -128,6 +150,7 @@ class As(Fragment):
                 Into,
                 Values,
                 DefaultValues,
+                Set,
                 Distinct,
                 Select,
                 From,
@@ -163,6 +186,36 @@ class On(Fragment):
 
     def _render(self, context: _RenderContext) -> str:
         return "ON " + self.condition._render(context)
+
+
+def _resolve_join_condition(
+    *,
+    on: object | None,
+    kind: object,
+    using: object | None,
+) -> tuple[str, object | None, tuple[object, ...]]:
+    if not isinstance(kind, str):
+        raise TypeError("Join kind must be a string")
+    normalized = " ".join(kind.strip().upper().split())
+    if normalized not in _JOIN_PREFIXES:
+        raise ValueError(f"Unsupported Join kind: {kind} (SQL Server does not support this join form)")
+
+    while isinstance(on, On):
+        on = on.condition
+
+    if using is not None:
+        raise ValueError("SQL Server does not support USING join conditions")
+
+    if _JOIN_PREFIXES[normalized] == "CROSS JOIN":
+        if on is not None:
+            raise ValueError("Cross Join does not accept an ON condition")
+    else:
+        if on is not None:
+            _require_fragment(on, "Join condition")
+        else:
+            raise ValueError("Join requires an ON condition or a USING condition")
+
+    return normalized, on, ()
 
 
 _JOIN_PREFIXES = {
@@ -202,18 +255,10 @@ class Join(Fragment):
     ) -> None:
         _require_fragment(source, "Join source")
         _require_source(source, "Join source")
-        normalized, resolved_on, using_columns = resolve_join_condition(
+        normalized, resolved_on, using_columns = _resolve_join_condition(
             on=on,
             kind=kind,
             using=using,
-            prefixes=_JOIN_PREFIXES,
-            dialect="SQL Server",
-            fragment_type=Fragment,
-            on_type=On,
-            using_type=None,
-            require_fragment=_require_fragment,
-            require_using_column=lambda column, location: None,
-            unsupported_using_message="SQL Server does not support USING join conditions",
         )
         del using_columns
         object.__setattr__(self, "source", source)
@@ -255,7 +300,7 @@ class CrossJoin(Join):
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Into, Values, DefaultValues),
+        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Into, Values, DefaultValues, Set),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 

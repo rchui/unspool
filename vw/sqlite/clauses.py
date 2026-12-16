@@ -6,14 +6,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from vw._args import (
+from vw.internal.normalize import (
+    normalize_arguments,
+    normalize_assignments,
     normalize_into_columns,
     normalize_join_columns,
     normalize_value_rows,
-    render_count,
-    resolve_join_condition,
-    validate_count,
 )
+from vw.internal.render import render_count
+from vw.internal.validate import validate_count
 from vw.sqlite.core import (
     Column,
     Expression,
@@ -114,6 +115,48 @@ class DefaultValues(Fragment):
         return "DEFAULT VALUES"
 
 
+@dataclass(frozen=True, init=False)
+class Set(Fragment):
+    assignments: tuple[tuple[Column, Expression], ...]
+
+    def __init__(self, *items: object, assignments: object | None = None) -> None:
+        normalized = normalize_assignments(
+            items,
+            assignments,
+            dialect="SQLite",
+            column_type=Column,
+            require_expression=_require_expression,
+        )
+        object.__setattr__(self, "assignments", normalized)
+
+    def _render_assignments(self, context: _RenderContext) -> str:
+        return ", ".join(f"{column._render(context)} = {value._render(context)}" for column, value in self.assignments)
+
+    def _render(self, context: _RenderContext) -> str:
+        return "SET " + self._render_assignments(context)
+
+
+@dataclass(frozen=True, init=False)
+class Returning(Fragment):
+    expressions: tuple[Fragment, ...]
+
+    def __init__(self, *expressions: object) -> None:
+        normalized = normalize_arguments(
+            expressions,
+            name="Returning",
+            dialect="SQLite",
+            fragment_type=Fragment,
+            require=_require_expression,
+        )
+        if not normalized:
+            raise ValueError("Returning requires at least one expression")
+        object.__setattr__(self, "expressions", normalized)
+
+    def _render(self, context: _RenderContext) -> str:
+        rendered = ", ".join(expression._render(context) for expression in self.expressions)
+        return f"RETURNING {rendered}"
+
+
 @dataclass(frozen=True)
 class As(Fragment):
     expression: Fragment
@@ -129,6 +172,8 @@ class As(Fragment):
                 Into,
                 Values,
                 DefaultValues,
+                Set,
+                Returning,
                 Distinct,
                 Select,
                 From,
@@ -165,6 +210,62 @@ class On(Fragment):
 
     def _render(self, context: _RenderContext) -> str:
         return "ON " + self.condition._render(context)
+
+
+def _resolve_join_condition(
+    *,
+    on: object | None,
+    kind: object,
+    using: object | None,
+) -> tuple[str, object | None, tuple[object, ...]]:
+    if not isinstance(kind, str):
+        raise TypeError("Join kind must be a string")
+    normalized = " ".join(kind.strip().upper().split())
+    if normalized not in _JOIN_PREFIXES:
+        raise ValueError(f"Unsupported Join kind: {kind} (SQLite does not support this join form)")
+
+    while isinstance(on, On):
+        on = on.condition
+
+    if isinstance(on, Using):
+        if using is not None:
+            raise ValueError("Join cannot specify both ON and USING conditions")
+        using = on
+        on = None
+    if using is not None:
+        if isinstance(using, Using):
+            using_columns = cast(tuple[object, ...], using.columns)
+        else:
+            using_columns = normalize_join_columns(
+                using,
+                name="Join using",
+                dialect="SQLite",
+                fragment_type=Fragment,
+                require=_require_using_column,
+            )
+    else:
+        using_columns = ()
+
+    prefix = _JOIN_PREFIXES[normalized]
+    if prefix == "CROSS JOIN":
+        if on is not None:
+            raise ValueError("Cross Join does not accept an ON condition")
+        if using_columns:
+            raise ValueError("Cross Join does not accept a USING condition")
+    elif prefix.startswith("NATURAL "):
+        if on is not None:
+            raise ValueError("Natural Join does not accept an ON condition")
+        if using_columns:
+            raise ValueError("Natural Join does not accept a USING condition")
+    else:
+        if on is not None and using_columns:
+            raise ValueError("Join cannot specify both ON and USING conditions")
+        if on is not None:
+            _require_fragment(on, "Join condition")
+        elif not using_columns:
+            raise ValueError("Join requires an ON condition or a USING condition")
+
+    return normalized, on, using_columns
 
 
 _JOIN_PREFIXES = {
@@ -248,17 +349,10 @@ class Join(Fragment):
     ) -> None:
         _require_fragment(source, "Join source")
         _require_source(source, "Join source")
-        normalized, resolved_on, using_columns = resolve_join_condition(
+        normalized, resolved_on, using_columns = _resolve_join_condition(
             on=on,
             kind=kind,
             using=using,
-            prefixes=_JOIN_PREFIXES,
-            dialect="SQLite",
-            fragment_type=Fragment,
-            on_type=On,
-            using_type=Using,
-            require_fragment=_require_fragment,
-            require_using_column=_require_using_column,
         )
         object.__setattr__(self, "source", source)
         object.__setattr__(self, "on", resolved_on)
@@ -380,6 +474,8 @@ def _require_source(fragment: object, location: str) -> None:
             Into,
             Values,
             DefaultValues,
+            Set,
+            Returning,
         ),
     ):
         raise ValueError(f"{location} must be a table or alias expression")

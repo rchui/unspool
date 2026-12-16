@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vw._args import plan_insert
 from vw.sqlserver.clauses import (
+    As,
     DefaultValues,
     From,
     GroupBy,
@@ -17,12 +17,13 @@ from vw.sqlserver.clauses import (
     On,
     OrderBy,
     Select,
+    Set,
     Values,
     Where,
     With,
     _SetOperation,
 )
-from vw.sqlserver.core import SQL, Expression, Fragment, _RenderContext, _require_fragment
+from vw.sqlserver.core import SQL, Expression, Fragment, Table, _RenderContext, _require_fragment
 
 _CLAUSE_ORDER = (
     With,
@@ -57,6 +58,8 @@ class Query(Expression):
     def _render_in_context(self, context: _RenderContext) -> str:
         if any(isinstance(clause, (Into, Values, DefaultValues)) for clause in self.clauses):
             raise ValueError("Into, Values, and DefaultValues must be used with an Insert statement")
+        if any(isinstance(clause, Set) for clause in self.clauses):
+            raise ValueError("Set must be used with an Update statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -97,6 +100,65 @@ class Query(Expression):
         return any(isinstance(clause, (With, _SetOperation, OrderBy, Limit, Offset)) for clause in self.clauses)
 
 
+@dataclass(frozen=True)
+class _InsertPlan:
+    into: Into
+    with_clause: With | None
+    body: tuple[Fragment, ...]
+    source_kind: str
+    with_before_insert: bool
+
+
+def _plan_insert(clauses: tuple[Fragment, ...]) -> _InsertPlan:
+    intos = [clause for clause in clauses if isinstance(clause, Into)]
+    if not intos:
+        raise ValueError("Insert requires exactly one Into clause")
+    if len(intos) > 1:
+        raise ValueError("Insert allows at most one Into clause")
+    into = intos[0]
+
+    body_all = tuple(clause for clause in clauses if not isinstance(clause, Into))
+    withs = [clause for clause in body_all if isinstance(clause, With)]
+    if len(withs) > 1:
+        raise ValueError("Insert allows at most one With clause")
+    with_clause = withs[0] if withs else None
+    rest = tuple(clause for clause in body_all if not isinstance(clause, With))
+
+    selects = sum(isinstance(clause, Select) for clause in rest)
+    values_clauses = tuple(clause for clause in rest if isinstance(clause, Values))
+    defaults_clauses = tuple(clause for clause in rest if isinstance(clause, DefaultValues))
+    if len(values_clauses) > 1:
+        raise ValueError("Insert allows at most one Values clause")
+    if len(defaults_clauses) > 1:
+        raise ValueError("Insert allows at most one DefaultValues clause")
+
+    if selects:
+        if values_clauses or defaults_clauses:
+            raise ValueError("Insert cannot combine Select with Values or DefaultValues")
+        return _InsertPlan(into, with_clause, rest, "select", True)
+
+    if values_clauses and defaults_clauses:
+        raise ValueError("Insert accepts only one of Values or DefaultValues")
+    if not values_clauses and not defaults_clauses:
+        raise ValueError("Insert requires Values, DefaultValues, or Select")
+    if len(rest) != 1:
+        raise ValueError("Insert with Values or DefaultValues cannot include other clauses")
+    if with_clause is not None and not True:
+        raise ValueError("Insert With requires Select for this dialect")
+
+    if defaults_clauses:
+        if into.columns:
+            raise ValueError("DefaultValues cannot be combined with Into columns")
+        return _InsertPlan(into, with_clause, rest, "default", True)
+
+    values_clause = values_clauses[0]
+    if into.columns:
+        rows = values_clause.rows
+        if len(rows[0]) != len(into.columns):
+            raise ValueError("Values row width must match Into column count")
+    return _InsertPlan(into, with_clause, rest, "values", True)
+
+
 @dataclass(frozen=True, init=False)
 class Insert:
     clauses: tuple[Fragment, ...]
@@ -111,15 +173,7 @@ class Insert:
         return SQL(query=self._render_in_context(context), params=tuple(context.params))
 
     def _render_in_context(self, context: _RenderContext) -> str:
-        plan = plan_insert(
-            self.clauses,
-            into_type=Into,
-            values_type=Values,
-            default_values_type=DefaultValues,
-            select_type=Select,
-            with_type=With,
-            with_before_insert=True,
-        )
+        plan = _plan_insert(self.clauses)
         into_sql = plan.into._render(context)
         if plan.source_kind == "select":
             if plan.with_clause is not None and not plan.with_before_insert:
@@ -135,6 +189,69 @@ class Insert:
         statement = f"INSERT {into_sql} {body_sql}"
         if plan.with_clause is not None:
             return f"{plan.with_clause._render(context)} {statement}"
+        return statement
+
+
+@dataclass(frozen=True, init=False)
+class Update:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Update clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    def render(self) -> SQL:
+        context = _RenderContext(params=[])
+        return SQL(query=self._render_in_context(context), params=tuple(context.params))
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        targets: list[Fragment] = []
+        sets: list[Set] = []
+        withs: list[With] = []
+        froms: list[From] = []
+        wheres: list[Where] = []
+        for clause in self.clauses:
+            if isinstance(clause, Table) or (isinstance(clause, As) and isinstance(clause.expression, Table)):
+                targets.append(clause)
+            elif isinstance(clause, Set):
+                sets.append(clause)
+            elif isinstance(clause, With):
+                withs.append(clause)
+            elif isinstance(clause, From):
+                froms.append(clause)
+            elif isinstance(clause, Where):
+                wheres.append(clause)
+            else:
+                raise ValueError(
+                    f"Update does not support {type(clause).__name__} clauses; Update requires exactly one Table target"
+                )
+        if not targets:
+            raise ValueError("Update requires exactly one Table target")
+        if len(targets) > 1:
+            raise ValueError("Update allows at most one Table target")
+        if isinstance(targets[0], As):
+            raise ValueError("SQL Server Update does not support As aliased targets")
+        if not sets:
+            raise ValueError("Update requires exactly one Set clause")
+        if len(sets) > 1:
+            raise ValueError("Update allows at most one Set clause")
+        if len(withs) > 1:
+            raise ValueError("Update allows at most one With clause")
+        if len(froms) > 1:
+            raise ValueError("Update allows at most one From clause")
+        if len(wheres) > 1:
+            raise ValueError("Update allows at most one Where clause")
+        with_sql = withs[0]._render(context) if withs else None
+        target = targets[0]
+        target_sql = target._render(context)
+        statement = f"UPDATE {target_sql} {sets[0]._render(context)}"
+        if froms:
+            statement += " " + froms[0]._render(context)
+        if wheres:
+            statement += " " + wheres[0]._render(context)
+        if with_sql is not None:
+            return f"{with_sql} {statement}"
         return statement
 
 
