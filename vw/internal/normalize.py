@@ -372,3 +372,23 @@ def normalize_arguments(
     for argument in raw:
         require(argument, f"{name} argument")
     return raw
+
+
+def normalize_column_constraints(
+    constraints: tuple[object, ...],
+    *,
+    dialect: str,
+    allowed: tuple[type[Any], ...],
+    allowed_names: str,
+) -> tuple[object, ...]:
+    seen: set[type[Any]] = set()
+    for constraint in constraints:
+        if not isinstance(constraint, allowed):
+            raise TypeError(
+                f"TableColumn constraint must be one of the {dialect} {allowed_names} fragments",
+            )
+        kind = constraint.__class__
+        if kind in seen:
+            raise ValueError(f"TableColumn allows at most one {kind.__name__} constraint")
+        seen.add(kind)
+    return constraints

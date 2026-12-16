@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any, ClassVar, Generic, Literal, TypeVar
 
 from typing_extensions import override
@@ -22,6 +23,65 @@ _POSITIONAL_STYLES = frozenset(
         ParamStyle.DOLLAR_NUMERIC,
     }
 )
+
+
+class DataType(Enum):
+    """Oracle column and cast type names."""
+
+    NUMBER = "NUMBER"
+    INTEGER = "INTEGER"
+    DECIMAL = "DECIMAL"
+    BINARY_FLOAT = "BINARY_FLOAT"
+    BINARY_DOUBLE = "BINARY_DOUBLE"
+    VARCHAR2 = "VARCHAR2"
+    NVARCHAR2 = "NVARCHAR2"
+    CHAR = "CHAR"
+    NCHAR = "NCHAR"
+    CLOB = "CLOB"
+    NCLOB = "NCLOB"
+    BLOB = "BLOB"
+    DATE = "DATE"
+    TIMESTAMP = "TIMESTAMP"
+    TIMESTAMP_WITH_TIME_ZONE = "TIMESTAMP WITH TIME ZONE"
+
+    def render(self) -> str:
+        return self.value
+
+    def __call__(self, *modifiers: int) -> TypeSpec:
+        if not modifiers:
+            raise ValueError("DataType modifiers must not be empty")
+        return TypeSpec(self, modifiers)
+
+
+@dataclass(frozen=True)
+class TypeSpec:
+    """A Oracle SQL type with optional numeric modifiers."""
+
+    base: DataType
+    modifiers: tuple[int, ...] = ()
+    arrays: int = 0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.base, DataType):
+            raise TypeError("TypeSpec base must be a Oracle DataType")
+        for modifier in self.modifiers:
+            if isinstance(modifier, bool) or not isinstance(modifier, int):
+                raise TypeError("TypeSpec modifiers must be integers")
+            if modifier < 0:
+                raise ValueError("TypeSpec modifiers must be non-negative")
+        if self.arrays != 0:
+            raise ValueError("TypeSpec arrays are not supported for Oracle")
+
+    def array(self) -> TypeSpec:
+        raise ValueError("DataType arrays are not supported for Oracle")
+
+    def render(self) -> str:
+        if self.modifiers:
+            modifiers = ", ".join(str(modifier) for modifier in self.modifiers)
+            rendered = f"{self.base.value}({modifiers})"
+        else:
+            rendered = self.base.value
+        return rendered
 
 
 @dataclass(frozen=True)

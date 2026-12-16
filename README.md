@@ -47,7 +47,7 @@ assert positional.params == (True,)
 ```
 
 The same `paramstyle=` keyword is accepted by the `.render()` method on
-`Query`, `Insert`, `Update`, `Delete`, and ClickHouse's `Alter`. Available
+`Query`, `Insert`, `Update`, `Delete`, `Create`, and ClickHouse's `Alter`. Available
 styles are `QMARK` (`?`), `NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`),
 `PYFORMAT` (`%(name)s`), `DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`). Named styles return a
 `params` dict and reject duplicate names; positional styles return a `params`
@@ -161,11 +161,50 @@ statement = Alter(
 assert statement.render().query == "ALTER TABLE `users` DELETE WHERE `id` = %(id)s"
 ```
 
+`Create` is a top-level statement for `CREATE TABLE`, composing a `Table` target
+with one or more `TableColumn` definitions and optional `IfNotExists` in any
+order. Each dialect exports its own `DataType` enum of native SQL type names;
+parameterized types call the member with numeric modifiers to produce a
+`TypeSpec` (for example `DataType.DECIMAL(10, 2)`). A `TableColumn` combines a
+column name, a same-dialect `DataType` or `TypeSpec`, and optional constraints
+from `NotNull`, `PrimaryKey`, `Unique`, and `Default`:
+
+```python
+from vw.postgres import Create, DataType, NotNull, PrimaryKey, Table, TableColumn
+
+statement = Create(
+    Table("users"),
+    TableColumn("id", DataType.INTEGER, NotNull(), PrimaryKey()),
+    TableColumn("email", DataType.TEXT, NotNull()),
+    TableColumn("balance", DataType.DECIMAL(10, 2)),
+)
+assert statement.render().query == (
+    'CREATE TABLE "users" ("id" INTEGER NOT NULL PRIMARY KEY, "email" TEXT NOT NULL, "balance" DECIMAL(10, 2))'
+)
+```
+
+`IfNotExists` is supported by PostgreSQL, MySQL, DuckDB, Snowflake, SQLite, and
+ClickHouse; SQL Server and Oracle reject it with a dialect-specific error.
+`Default` accepts only `Raw` expressions, since DDL defaults cannot use bound
+parameters. ClickHouse additionally requires a ClickHouse-native `Engine`
+clause and rejects inline `PrimaryKey`/`Unique` constraints:
+
+```python
+from vw.clickhouse import Create, DataType, Engine, Table, TableColumn
+
+statement = Create(
+    Table("events"),
+    TableColumn("id", DataType.UINT64),
+    Engine("MergeTree"),
+)
+assert statement.render().query == "CREATE TABLE `events` (`id` UInt64) ENGINE = MergeTree()"
+```
+
 Expressions include `Case` with `When` and optional `Else` branches, an optional
 leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
 scalar expression, as a derived table via `From(As(query, "alias"))`, or inside
 `In` and `Exists` predicates; it renders parenthesized automatically. `Cast`
-accepts validated SQL type syntax rather than bound parameter values.
+accepts a same-dialect `DataType` or `TypeSpec` rather than bound parameter values.
 
 Dialect notes:
 

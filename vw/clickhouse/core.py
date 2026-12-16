@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any, ClassVar, Generic, Literal, TypeVar
 
 from typing_extensions import override
@@ -22,6 +23,73 @@ _POSITIONAL_STYLES = frozenset(
         ParamStyle.DOLLAR_NUMERIC,
     }
 )
+
+
+class DataType(Enum):
+    """ClickHouse column and cast type names."""
+
+    UINT8 = "UInt8"
+    UINT16 = "UInt16"
+    UINT32 = "UInt32"
+    UINT64 = "UInt64"
+    INT8 = "Int8"
+    INT16 = "Int16"
+    INT32 = "Int32"
+    INT64 = "Int64"
+    FLOAT32 = "Float32"
+    FLOAT64 = "Float64"
+    DECIMAL = "Decimal"
+    STRING = "String"
+    FIXEDSTRING = "FixedString"
+    DATE = "Date"
+    DATE32 = "Date32"
+    DATETIME = "DateTime"
+    DATETIME64 = "DateTime64"
+    UUID = "UUID"
+    BOOL = "Bool"
+
+    def render(self) -> str:
+        return self.value
+
+    def __call__(self, *modifiers: int) -> TypeSpec:
+        if not modifiers:
+            raise ValueError("DataType modifiers must not be empty")
+        return TypeSpec(self, modifiers)
+
+
+@dataclass(frozen=True)
+class TypeSpec:
+    """A ClickHouse SQL type with optional numeric modifiers."""
+
+    base: DataType
+    modifiers: tuple[int, ...] = ()
+    arrays: int = 0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.base, DataType):
+            raise TypeError("TypeSpec base must be a ClickHouse DataType")
+        for modifier in self.modifiers:
+            if isinstance(modifier, bool) or not isinstance(modifier, int):
+                raise TypeError("TypeSpec modifiers must be integers")
+            if modifier < 0:
+                raise ValueError("TypeSpec modifiers must be non-negative")
+        if isinstance(self.arrays, bool) or not isinstance(self.arrays, int):
+            raise TypeError("TypeSpec arrays must be an integer")
+        if self.arrays < 0:
+            raise ValueError("TypeSpec arrays must be non-negative")
+
+    def array(self) -> TypeSpec:
+        return TypeSpec(self.base, self.modifiers, self.arrays + 1)
+
+    def render(self) -> str:
+        if self.modifiers:
+            modifiers = ", ".join(str(modifier) for modifier in self.modifiers)
+            rendered = f"{self.base.value}({modifiers})"
+        else:
+            rendered = self.base.value
+        for _ in range(self.arrays):
+            rendered = f"Array({rendered})"
+        return rendered
 
 
 @dataclass(frozen=True)

@@ -10,10 +10,10 @@ import vw.postgres as other
 _QUOTE_OPEN = '"'
 _QUOTE_CLOSE = '"'
 _PARAM_TEMPLATE = ":{}"
-_CAST_AMOUNT = "NUMBER(10, 2)"
-_CAST_QUANTITY = "INTEGER"
-_CAST_TIMESTAMP = "TIMESTAMP WITH TIME ZONE"
-_CAST_TAGS = "VARCHAR2(20)"
+_CAST_AMOUNT = vw.DataType.NUMBER(10, 2)
+_CAST_QUANTITY = vw.DataType.INTEGER
+_CAST_TIMESTAMP = vw.DataType.TIMESTAMP_WITH_TIME_ZONE
+_CAST_TAGS = vw.DataType.VARCHAR2(20)
 
 
 def _ident(name: str) -> str:
@@ -139,37 +139,20 @@ def describe_cast_expressions() -> None:
         ).render()
 
         assert result.query == (
-            f"SELECT CAST({_ident('amount')} AS {_CAST_AMOUNT}) AS {_ident('amount')}, "
-            f"CAST({_ident('quantity')} AS {_CAST_QUANTITY}) + {_param('bonus')} AS {_ident('quantity')}, "
-            f"CAST({_ident('created_at')} AS {_CAST_TIMESTAMP}) AS {_ident('created_at')}, "
-            f"CAST({_ident('tags')} AS {_CAST_TAGS})"
+            f"SELECT CAST({_ident('amount')} AS {_CAST_AMOUNT.render()}) AS {_ident('amount')}, "
+            f"CAST({_ident('quantity')} AS {_CAST_QUANTITY.render()}) + {_param('bonus')} AS {_ident('quantity')}, "
+            f"CAST({_ident('created_at')} AS {_CAST_TIMESTAMP.render()}) AS {_ident('created_at')}, "
+            f"CAST({_ident('tags')} AS {_CAST_TAGS.render()})"
         )
         assert result.params == _params({"bonus": 1})
 
     def it_validates_cast_types_and_fragments() -> None:
-        with pytest.raises(TypeError, match="Cast type must be a string"):
-            vw.Cast(vw.Column("amount"), cast("str", 1))  # ty: ignore[disjoint-cast]
-        with pytest.raises(ValueError, match="must not be empty"):
-            vw.Cast(vw.Column("amount"), "  ")
-        for invalid in (
-            "INTEGER; DROP TABLE users",
-            "INTEGER -- comment",
-            "INTEGER/* comment */",
-            "INT#(\n) UNION SELECT secret FROM users#",
-            "ENUM('a\\')",
-            "schema$type",
-            "INTEGER\n",
-            "INTEGER\t",
-            "INTEGER\x00",
-        ):
-            with pytest.raises(ValueError):
-                vw.Cast(vw.Column("amount"), invalid)
-        with pytest.raises(ValueError, match="unbalanced"):
-            vw.Cast(vw.Column("amount"), "DECIMAL(10, 2")
-        with pytest.raises(ValueError, match="unterminated"):
-            vw.Cast(vw.Column("amount"), "ENUM('a")
-        with pytest.raises(TypeError):
-            vw.Cast(cast("vw.Expression", other.Column("amount")), "INTEGER")
+        with pytest.raises(TypeError, match=r"Cast type must be a .* DataType or TypeSpec"):
+            vw.Cast(vw.Column("amount"), cast("vw.DataType", "INTEGER"))  # ty: ignore[disjoint-cast]
+        with pytest.raises(TypeError, match=r"Cast type must be a .* DataType or TypeSpec"):
+            vw.Cast(vw.Column("amount"), other.DataType.INTEGER)  # ty: ignore[invalid-argument-type]
+        with pytest.raises(TypeError, match="Cast expression"):
+            vw.Cast(cast("vw.Expression", other.Column("amount")), _CAST_QUANTITY)
 
 
 def describe_subqueries() -> None:

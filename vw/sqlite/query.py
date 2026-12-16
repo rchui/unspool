@@ -9,19 +9,25 @@ from typing_extensions import override
 
 from vw.sqlite.clauses import (
     As,
+    Default,
     DefaultValues,
     From,
     GroupBy,
     Having,
+    IfNotExists,
     Into,
     Join,
     Limit,
+    NotNull,
     Offset,
     On,
     OrderBy,
+    PrimaryKey,
     Returning,
     Select,
     Set,
+    TableColumn,
+    Unique,
     Using,
     Values,
     Where,
@@ -92,6 +98,11 @@ class Query(Expression):
             raise ValueError("Set must be used with an Update statement")
         if any(isinstance(clause, Returning) for clause in self.clauses):
             raise ValueError("Returning must be used with an Update statement or Delete statement")
+        if any(
+            isinstance(clause, (TableColumn, IfNotExists, NotNull, PrimaryKey, Unique, Default))
+            for clause in self.clauses
+        ):
+            raise ValueError("Create clauses must be used with a Create statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -371,6 +382,69 @@ class Delete:
         return statement
 
 
+@dataclass(frozen=True, init=False)
+class Create:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Create clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        tables: list[Table] = []
+        columns: list[TableColumn] = []
+        if_not_exists: IfNotExists | None = None
+        for clause in self.clauses:
+            if isinstance(clause, Table):
+                tables.append(clause)
+            elif isinstance(clause, TableColumn):
+                columns.append(clause)
+            elif isinstance(clause, IfNotExists):
+                if if_not_exists is not None:
+                    raise ValueError("Create allows at most one IfNotExists clause")
+                if_not_exists = clause
+            else:
+                raise ValueError(
+                    f"Create does not support {type(clause).__name__} clauses; Create requires exactly one Table target",
+                )
+        if not tables:
+            raise ValueError("Create requires exactly one Table target")
+        if len(tables) > 1:
+            raise ValueError("Create allows at most one Table target")
+        if not columns:
+            raise ValueError("Create requires at least one TableColumn")
+        seen: set[str] = set()
+        for column in columns:
+            key = column.column.name
+            if key in seen:
+                raise ValueError(f"Duplicate Create column: {column.column.name}")
+            seen.add(key)
+        if sum(isinstance(constraint, PrimaryKey) for column in columns for constraint in column.constraints) > 1:
+            raise ValueError("Create allows at most one PrimaryKey constraint")
+        prefix = "CREATE TABLE"
+        if if_not_exists is not None:
+            prefix += " " + if_not_exists._render(context)
+        rendered_columns = ", ".join(column._render(context) for column in columns)
+        return f"{prefix} {tables[0]._render(context)} ({rendered_columns})"
+
+
 def _clause_order(clause: Fragment) -> int:
     for index, clause_type in enumerate(_CLAUSE_ORDER):
         if isinstance(clause, clause_type):
@@ -379,33 +453,35 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Update | Delete) -> SQL[tuple[Any, ...]]: ...
-
-
-@overload
-def render(statement: Query | Insert | Update | Delete, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Update | Delete | Create) -> SQL[tuple[Any, ...]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update | Delete, *, paramstyle: PositionalParamStyle
+    statement: Query | Insert | Update | Delete | Create, *, paramstyle: NamedParamStyle
+) -> SQL[dict[str, Any]]: ...
+
+
+@overload
+def render(
+    statement: Query | Insert | Update | Delete | Create, *, paramstyle: PositionalParamStyle
 ) -> SQL[tuple[Any, ...]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update | Delete,
+    statement: Query | Insert | Update | Delete | Create,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Update | Delete,
+    statement: Query | Insert | Update | Delete | Create,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Update, Delete)):
-        raise TypeError("render requires a SQLite Query, Insert, Update, or Delete")
+    if not isinstance(statement, (Query, Insert, Update, Delete, Create)):
+        raise TypeError("render requires a SQLite Query, Insert, Update, Delete, or Create")
     return statement.render(paramstyle=paramstyle)

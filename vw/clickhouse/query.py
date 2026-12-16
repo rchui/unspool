@@ -9,17 +9,24 @@ from typing_extensions import override
 
 from vw.clickhouse.clauses import (
     As,
+    Default,
     Delete,
+    Engine,
     From,
     GroupBy,
     Having,
+    IfNotExists,
     Into,
     Join,
     Limit,
+    NotNull,
     Offset,
     On,
     OrderBy,
+    PrimaryKey,
     Select,
+    TableColumn,
+    Unique,
     Update,
     Using,
     Values,
@@ -91,6 +98,11 @@ class Query(Expression):
             raise ValueError("Update must be used with an Alter statement")
         if any(isinstance(clause, Delete) for clause in self.clauses):
             raise ValueError("Delete must be used with an Alter statement")
+        if any(
+            isinstance(clause, (TableColumn, Engine, IfNotExists, NotNull, PrimaryKey, Unique, Default))
+            for clause in self.clauses
+        ):
+            raise ValueError("Create clauses must be used with a Create statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -281,6 +293,74 @@ class Alter:
         return f"ALTER TABLE {target_sql} {mutation._render(context)} {wheres[0]._render(context)}"
 
 
+@dataclass(frozen=True, init=False)
+class Create:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Create clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        tables: list[Table] = []
+        columns: list[TableColumn] = []
+        engines: list[Engine] = []
+        if_not_exists: IfNotExists | None = None
+        for clause in self.clauses:
+            if isinstance(clause, Table):
+                tables.append(clause)
+            elif isinstance(clause, TableColumn):
+                columns.append(clause)
+            elif isinstance(clause, Engine):
+                engines.append(clause)
+            elif isinstance(clause, IfNotExists):
+                if if_not_exists is not None:
+                    raise ValueError("Create allows at most one IfNotExists clause")
+                if_not_exists = clause
+            else:
+                raise ValueError(
+                    f"Create does not support {type(clause).__name__} clauses; Create requires exactly one Table target",
+                )
+        if not tables:
+            raise ValueError("Create requires exactly one Table target")
+        if len(tables) > 1:
+            raise ValueError("Create allows at most one Table target")
+        if not columns:
+            raise ValueError("Create requires at least one TableColumn")
+        seen: set[str] = set()
+        for column in columns:
+            key = column.column.name
+            if key in seen:
+                raise ValueError(f"Duplicate Create column: {column.column.name}")
+            seen.add(key)
+        if len(engines) > 1:
+            raise ValueError("Create allows at most one Engine clause")
+        if not engines:
+            raise ValueError("ClickHouse Create requires exactly one Engine clause")
+        prefix = "CREATE TABLE"
+        if if_not_exists is not None:
+            prefix += " " + if_not_exists._render(context)
+        rendered_columns = ", ".join(column._render(context) for column in columns)
+        return f"{prefix} {tables[0]._render(context)} ({rendered_columns}) {engines[0]._render(context)}"
+
+
 def _clause_order(clause: Fragment) -> int:
     for index, clause_type in enumerate(_CLAUSE_ORDER):
         if isinstance(clause, clause_type):
@@ -289,31 +369,31 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Alter) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Alter | Create) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Alter, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Alter | Create, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Alter, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+def render(statement: Query | Insert | Alter | Create, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Alter,
+    statement: Query | Insert | Alter | Create,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Alter,
+    statement: Query | Insert | Alter | Create,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Alter)):
-        raise TypeError("render requires a ClickHouse Query, Insert, or Alter")
+    if not isinstance(statement, (Query, Insert, Alter, Create)):
+        raise TypeError("render requires a ClickHouse Query, Insert, Alter, or Create")
     return statement.render(paramstyle=paramstyle)
