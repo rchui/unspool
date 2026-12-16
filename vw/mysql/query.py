@@ -280,6 +280,103 @@ class Update:
         return statement
 
 
+def _flatten_using_sources(source: Fragment) -> list[Fragment]:
+    if isinstance(source, Join):
+        return _flatten_using_sources(source.source)
+    return [source]
+
+
+def _using_includes_target(target: Fragment, using: Using) -> bool:
+    sources = [item for source in using.sources for item in _flatten_using_sources(source)]
+    if isinstance(target, As):
+        if not isinstance(target.expression, Table):
+            return False
+        return any(
+            isinstance(source, As)
+            and isinstance(source.expression, Table)
+            and source.expression.name == target.expression.name
+            and source.alias == target.alias
+            for source in sources
+        )
+    if isinstance(target, Table):
+        return any(isinstance(source, Table) and source.name == target.name for source in sources)
+    return False
+
+
+@dataclass(frozen=True, init=False)
+class Delete:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Delete clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        targets: list[Fragment] = []
+        withs: list[With] = []
+        usings: list[Using] = []
+        wheres: list[Where] = []
+        for clause in self.clauses:
+            if isinstance(clause, Table) or (isinstance(clause, As) and isinstance(clause.expression, Table)):
+                targets.append(clause)
+            elif isinstance(clause, With):
+                withs.append(clause)
+            elif isinstance(clause, Using):
+                usings.append(clause)
+            elif isinstance(clause, Where):
+                wheres.append(clause)
+            elif isinstance(clause, From):
+                raise ValueError("MySQL does not support From clauses in Delete statements")
+            else:
+                raise ValueError(
+                    f"Delete does not support {type(clause).__name__} clauses; Delete requires exactly one Table target",
+                )
+        if not targets:
+            raise ValueError("Delete requires exactly one Table target")
+        if len(targets) > 1:
+            raise ValueError("Delete allows at most one Table target")
+        if len(withs) > 1:
+            raise ValueError("Delete allows at most one With clause")
+        if len(usings) > 1:
+            raise ValueError("Delete allows at most one Using clause")
+        if len(wheres) > 1:
+            raise ValueError("Delete allows at most one Where clause")
+        if usings and usings[0].columns:
+            raise ValueError("MySQL Delete Using requires table sources")
+        with_sql = withs[0]._render(context) if withs else None
+        target = targets[0]
+        if usings:
+            using = usings[0]
+            if not _using_includes_target(target, using):
+                raise ValueError("MySQL Delete Using must include the target table")
+            target_sql = target._render_alias() if isinstance(target, As) else target._render(context)
+            statement = f"DELETE FROM {target_sql} {using._render(context)}"
+        else:
+            statement = f"DELETE FROM {target._render(context)}"
+        if wheres:
+            statement += " " + wheres[0]._render(context)
+        if with_sql is not None:
+            return f"{with_sql} {statement}"
+        return statement
+
+
 def _clause_order(clause: Fragment) -> int:
     for index, clause_type in enumerate(_CLAUSE_ORDER):
         if isinstance(clause, clause_type):
@@ -288,31 +385,33 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Update) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Update | Delete) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Update, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
-
-
-@overload
-def render(statement: Query | Insert | Update, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+def render(statement: Query | Insert | Update | Delete, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | Update | Delete, *, paramstyle: PositionalParamStyle
+) -> SQL[tuple[Any, ...]]: ...
+
+
+@overload
+def render(
+    statement: Query | Insert | Update | Delete,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | Update | Delete,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Update)):
-        raise TypeError("render requires a MySQL Query, Insert, or Update")
+    if not isinstance(statement, (Query, Insert, Update, Delete)):
+        raise TypeError("render requires a MySQL Query, Insert, Update, or Delete")
     return statement.render(paramstyle=paramstyle)

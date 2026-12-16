@@ -63,6 +63,7 @@ from vw.mysql.expressions import Or as Or
 from vw.mysql.expressions import Raw as Raw
 from vw.mysql.expressions import Subtract as Subtract
 from vw.mysql.expressions import When as When
+from vw.mysql.query import Delete as Delete
 from vw.mysql.query import Insert as Insert
 from vw.mysql.query import Query as Query
 from vw.mysql.query import Update as Update

@@ -65,6 +65,7 @@ from vw.oracle.expressions import Or as Or
 from vw.oracle.expressions import Raw as Raw
 from vw.oracle.expressions import Subtract as Subtract
 from vw.oracle.expressions import When as When
+from vw.oracle.query import Delete as Delete
 from vw.oracle.query import Insert as Insert
 from vw.oracle.query import Query as Query
 from vw.oracle.query import Update as Update

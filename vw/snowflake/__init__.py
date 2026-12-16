@@ -66,6 +66,7 @@ from vw.snowflake.expressions import Or as Or
 from vw.snowflake.expressions import Raw as Raw
 from vw.snowflake.expressions import Subtract as Subtract
 from vw.snowflake.expressions import When as When
+from vw.snowflake.query import Delete as Delete
 from vw.snowflake.query import Insert as Insert
 from vw.snowflake.query import Query as Query
 from vw.snowflake.query import Update as Update

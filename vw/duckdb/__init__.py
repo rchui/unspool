@@ -67,6 +67,7 @@ from vw.duckdb.expressions import Or as Or
 from vw.duckdb.expressions import Raw as Raw
 from vw.duckdb.expressions import Subtract as Subtract
 from vw.duckdb.expressions import When as When
+from vw.duckdb.query import Delete as Delete
 from vw.duckdb.query import Insert as Insert
 from vw.duckdb.query import Query as Query
 from vw.duckdb.query import Update as Update

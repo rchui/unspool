@@ -23,7 +23,7 @@ This keeps dialect-specific capabilities visible, avoids losing syntax during
 translation, and lets users rely on database-specific features when needed.
 Dialects tailor their public fragment names to their own syntax instead of
 forcing one spelling across dialects: Oracle exposes `FetchFirst` and `Minus`,
-SQL Server exposes `FetchNext`, and ClickHouse exposes `AlterTable` mutations.
+SQL Server exposes `FetchNext`, and ClickHouse exposes `Alter` mutations.
 Shared code is appropriate for mechanics that truly match across dialects;
 syntax nodes should remain dialect-specific when their meaning or rendering
 differs. Shared internals live under `vw/internal/` and are limited to
@@ -107,11 +107,13 @@ Connector/Python](https://dev.mysql.com/doc/connector-python/en/connector-python
 [Oracle](https://python-oracledb.readthedocs.io/en/latest/user_guide/bind.html), and
 [ClickHouse](https://clickhouse-driver.readthedocs.io/en/latest/quickstart.html#parameters-binding).
 
-The same model covers `INSERT` and `UPDATE` (including ClickHouse `AlterTable`
-mutations) and should grow to cover other SQL statement families, including
-`DELETE` and `CREATE`, using components that correspond to their dialect
-syntax. Dialects can add or omit constructs according to their SQL
-support. The core package has no database driver dependencies; applications
+The same model covers `INSERT`, `UPDATE`, and `DELETE` (including ClickHouse
+`Alter` Update/Delete mutations) and should grow to cover other SQL
+statement families, including `CREATE`, using components that correspond to
+their dialect syntax. `DELETE` targets, aliases, extra `Using`/`From` sources,
+and `Returning` availability follow each dialect's syntax and capability gates.
+Dialects can add or omit constructs according to their SQL support. The core
+package has no database driver dependencies; applications
 choose and install their own drivers, and the public APIs remain separated by
 dialect module/package. If a driver- or library-specific integration is added
 later, it belongs in a separate module and optional extra rather than making

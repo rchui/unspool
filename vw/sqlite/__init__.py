@@ -68,6 +68,7 @@ from vw.sqlite.expressions import Or as Or
 from vw.sqlite.expressions import Raw as Raw
 from vw.sqlite.expressions import Subtract as Subtract
 from vw.sqlite.expressions import When as When
+from vw.sqlite.query import Delete as Delete
 from vw.sqlite.query import Insert as Insert
 from vw.sqlite.query import Query as Query
 from vw.sqlite.query import Update as Update

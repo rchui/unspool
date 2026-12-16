@@ -121,7 +121,7 @@ class Update(Fragment):
     def __init__(self, *items: object, assignments: object | None = None) -> None:
         if items and (isinstance(items[0], (Table, As)) or type(items[0]).__name__ == "Table"):
             raise TypeError(
-                "ClickHouse Update is now an assignment clause; use AlterTable(Table(...), Update(...), Where(...))",
+                "ClickHouse Update is now an assignment clause; use Alter(Table(...), Update(...), Where(...))",
             )
         if assignments is not None:
             if items:
@@ -146,6 +146,19 @@ class Update(Fragment):
         return "UPDATE " + self._render_assignments(context)
 
 
+@dataclass(frozen=True, init=False)
+class Delete(Fragment):
+    def __init__(self, *items: object) -> None:
+        if items:
+            raise TypeError(
+                "ClickHouse Delete is a mutation clause; use Alter(Table(...), Delete(), Where(...))",
+            )
+
+    @override
+    def _render(self, context: _RenderContext) -> str:
+        return "DELETE"
+
+
 @dataclass(frozen=True)
 class As(Fragment):
     expression: Fragment
@@ -161,6 +174,7 @@ class As(Fragment):
                 Into,
                 Values,
                 Update,
+                Delete,
                 Distinct,
                 Select,
                 From,
@@ -449,7 +463,24 @@ def _require_using_column(column: object, location: str) -> None:
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Using, Into, Values, Update),
+        (
+            Distinct,
+            Select,
+            From,
+            Where,
+            Asc,
+            Desc,
+            OrderBy,
+            Limit,
+            Offset,
+            Join,
+            On,
+            Using,
+            Into,
+            Values,
+            Update,
+            Delete,
+        ),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 

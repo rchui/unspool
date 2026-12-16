@@ -3,6 +3,7 @@
 from vw.clickhouse.clauses import As as As
 from vw.clickhouse.clauses import Asc as Asc
 from vw.clickhouse.clauses import CrossJoin as CrossJoin
+from vw.clickhouse.clauses import Delete as Delete
 from vw.clickhouse.clauses import Desc as Desc
 from vw.clickhouse.clauses import Distinct as Distinct
 from vw.clickhouse.clauses import Except as Except
@@ -65,7 +66,7 @@ from vw.clickhouse.expressions import Or as Or
 from vw.clickhouse.expressions import Raw as Raw
 from vw.clickhouse.expressions import Subtract as Subtract
 from vw.clickhouse.expressions import When as When
-from vw.clickhouse.query import AlterTable as AlterTable
+from vw.clickhouse.query import Alter as Alter
 from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query
 from vw.clickhouse.query import render as render

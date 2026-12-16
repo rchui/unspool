@@ -88,8 +88,10 @@ class Query(Expression):
     def _render_in_context(self, context: _RenderContext) -> str:
         if any(isinstance(clause, (Into, Values, DefaultValues)) for clause in self.clauses):
             raise ValueError("Into, Values, and DefaultValues must be used with an Insert statement")
-        if any(isinstance(clause, (Set, Returning)) for clause in self.clauses):
-            raise ValueError("Set and Returning must be used with an Update statement")
+        if any(isinstance(clause, Set) for clause in self.clauses):
+            raise ValueError("Set must be used with an Update statement")
+        if any(isinstance(clause, Returning) for clause in self.clauses):
+            raise ValueError("Returning must be used with an Update statement or Delete statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -297,6 +299,82 @@ class Update:
         return statement
 
 
+@dataclass(frozen=True, init=False)
+class Delete:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Delete clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        targets: list[Fragment] = []
+        withs: list[With] = []
+        usings: list[Using] = []
+        wheres: list[Where] = []
+        returnings: list[Returning] = []
+        for clause in self.clauses:
+            if isinstance(clause, Table) or (isinstance(clause, As) and isinstance(clause.expression, Table)):
+                targets.append(clause)
+            elif isinstance(clause, With):
+                withs.append(clause)
+            elif isinstance(clause, Using):
+                usings.append(clause)
+            elif isinstance(clause, Where):
+                wheres.append(clause)
+            elif isinstance(clause, Returning):
+                returnings.append(clause)
+            elif isinstance(clause, From):
+                raise ValueError("PostgreSQL does not support From clauses in Delete statements")
+            else:
+                raise ValueError(
+                    f"Delete does not support {type(clause).__name__} clauses; Delete requires exactly one Table target",
+                )
+        if not targets:
+            raise ValueError("Delete requires exactly one Table target")
+        if len(targets) > 1:
+            raise ValueError("Delete allows at most one Table target")
+        if len(withs) > 1:
+            raise ValueError("Delete allows at most one With clause")
+        if len(usings) > 1:
+            raise ValueError("Delete allows at most one Using clause")
+        if len(wheres) > 1:
+            raise ValueError("Delete allows at most one Where clause")
+        if len(returnings) > 1:
+            raise ValueError("Delete allows at most one Returning clause")
+        if usings and usings[0].columns:
+            raise ValueError("PostgreSQL Delete Using requires table sources")
+        with_sql = withs[0]._render(context) if withs else None
+        target_sql = targets[0]._render(context)
+        statement = f"DELETE FROM {target_sql}"
+        if usings:
+            statement += " " + usings[0]._render(context)
+        if wheres:
+            statement += " " + wheres[0]._render(context)
+        if returnings:
+            statement += " " + returnings[0]._render(context)
+        if with_sql is not None:
+            return f"{with_sql} {statement}"
+        return statement
+
+
 def _clause_order(clause: Fragment) -> int:
     for index, clause_type in enumerate(_CLAUSE_ORDER):
         if isinstance(clause, clause_type):
@@ -305,31 +383,33 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Update) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Update | Delete) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Update, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
-
-
-@overload
-def render(statement: Query | Insert | Update, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+def render(statement: Query | Insert | Update | Delete, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | Update | Delete, *, paramstyle: PositionalParamStyle
+) -> SQL[tuple[Any, ...]]: ...
+
+
+@overload
+def render(
+    statement: Query | Insert | Update | Delete,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | Update | Delete,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Update)):
-        raise TypeError("render requires a PostgreSQL Query, Insert, or Update")
+    if not isinstance(statement, (Query, Insert, Update, Delete)):
+        raise TypeError("render requires a PostgreSQL Query, Insert, Update, or Delete")
     return statement.render(paramstyle=paramstyle)
