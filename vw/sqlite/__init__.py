@@ -1,5 +1,6 @@
 """Low-level SQLite SQL fragment components."""
 
+from vw.paramstyle import ParamStyle as ParamStyle
 from vw.sqlite.clauses import As as As
 from vw.sqlite.clauses import Asc as Asc
 from vw.sqlite.clauses import CrossJoin as CrossJoin
@@ -70,3 +71,4 @@ from vw.sqlite.expressions import When as When
 from vw.sqlite.query import Insert as Insert
 from vw.sqlite.query import Query as Query
 from vw.sqlite.query import Update as Update
+from vw.sqlite.query import render as render

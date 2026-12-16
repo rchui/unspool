@@ -49,3 +49,11 @@ def describe_core() -> None:
 
         with pytest.raises(ValueError, match="valid SQL parameter identifiers"):
             query.render()
+
+
+def describe_parameter_styles() -> None:
+    def it_rejects_case_insensitive_duplicate_names_for_explicit_named_styles() -> None:
+        query = vw.Query(vw.Select(vw.Param("x", 1), vw.Param("X", 2)))
+        for style in (vw.ParamStyle.NAMED, vw.ParamStyle.PYFORMAT, vw.ParamStyle.DOLLAR_NAMED):
+            with pytest.raises(ValueError, match="Duplicate parameter name"):
+                query.render(paramstyle=style)

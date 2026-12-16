@@ -7,6 +7,9 @@ in these guides.
 
 ## Module responsibilities
 
+- `vw/paramstyle.py` — shared public `ParamStyle` enum naming the parameter
+  binding conventions accepted by every dialect renderer.
+
 - `core.py` — foundational fragment/expression primitives and the per-dialect
   render context: identifier quoting, parameter placeholder/bind handling, and
   the type markers that keep dialects from composing.

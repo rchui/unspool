@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, overload
 
 from typing_extensions import override
 
@@ -27,7 +28,19 @@ from vw.postgres.clauses import (
     With,
     _SetOperation,
 )
-from vw.postgres.core import SQL, Expression, Fragment, Table, _RenderContext, _require_fragment
+from vw.postgres.core import (
+    DEFAULT_PARAMSTYLE,
+    SQL,
+    Expression,
+    Fragment,
+    Table,
+    _RenderContext,
+    _require_fragment,
+)
+
+if TYPE_CHECKING:
+    from vw.paramstyle import NamedParamStyle, ParamStyle, PositionalParamStyle
+
 
 _CLAUSE_ORDER = (
     With,
@@ -56,9 +69,21 @@ class Query(Expression):
     def _render(self, context: _RenderContext) -> str:
         return f"({self._render_in_context(context)})"
 
-    def render(self) -> SQL:
-        context = _RenderContext(params={})
-        return SQL(query=self._render_in_context(context), params=context.params)
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
 
     def _render_in_context(self, context: _RenderContext) -> str:
         if any(isinstance(clause, (Into, Values, DefaultValues)) for clause in self.clauses):
@@ -156,9 +181,21 @@ class Insert:
             _require_fragment(clause, "Insert clause")
         object.__setattr__(self, "clauses", clauses)
 
-    def render(self) -> SQL:
-        context = _RenderContext(params={})
-        return SQL(query=self._render_in_context(context), params=context.params)
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
 
     def _render_in_context(self, context: _RenderContext) -> str:
         plan = _plan_insert(self.clauses)
@@ -189,9 +226,21 @@ class Update:
             _require_fragment(clause, "Update clause")
         object.__setattr__(self, "clauses", clauses)
 
-    def render(self) -> SQL:
-        context = _RenderContext(params={})
-        return SQL(query=self._render_in_context(context), params=context.params)
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
 
     def _render_in_context(self, context: _RenderContext) -> str:
         targets: list[Fragment] = []
@@ -253,3 +302,34 @@ def _clause_order(clause: Fragment) -> int:
         if isinstance(clause, clause_type):
             return index
     return len(_CLAUSE_ORDER)
+
+
+@overload
+def render(statement: Query | Insert | Update) -> SQL[dict[str, Any]]: ...
+
+
+@overload
+def render(statement: Query | Insert | Update, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+
+@overload
+def render(statement: Query | Insert | Update, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+
+@overload
+def render(
+    statement: Query | Insert | Update,
+    *,
+    paramstyle: ParamStyle,
+) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+
+def render(
+    statement: Query | Insert | Update,
+    *,
+    paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
+) -> SQL[Any]:
+    """Render a complete statement with the requested parameter style."""
+    if not isinstance(statement, (Query, Insert, Update)):
+        raise TypeError("render requires a PostgreSQL Query, Insert, or Update")
+    return statement.render(paramstyle=paramstyle)

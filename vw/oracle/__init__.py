@@ -68,3 +68,5 @@ from vw.oracle.expressions import When as When
 from vw.oracle.query import Insert as Insert
 from vw.oracle.query import Query as Query
 from vw.oracle.query import Update as Update
+from vw.oracle.query import render as render
+from vw.paramstyle import ParamStyle as ParamStyle
