@@ -64,6 +64,30 @@ variadically or as an ordered collection passed positionally or with `columns=`.
 `Values` accepts one or more rows of expressions; Oracle accepts a single row
 per `Values` clause.
 
+`Update` is a top-level statement that composes a target `Table` (or an
+`As`-aliased table where the dialect supports target aliases), `Set`
+assignments, and optional `With`, `From`, `Where`, and `Returning` clauses in
+any order. `Set` accepts `(Column, expression)` pairs positionally, as an
+ordered collection, or with `assignments=`:
+
+```python
+from vw.postgres import Column, Eq, Param, Set, Table, Update, Where
+
+statement = Update(
+    Table("users"),
+    Set(Column("email"), Param("email", "a@example.com")),
+    Where(Eq(Column("id"), Param("id", 1))),
+)
+assert statement.render().query == ('UPDATE "users" SET "email" = %(email)s WHERE "id" = %(id)s')
+assert statement.render().params == {"email": "a@example.com", "id": 1}
+```
+
+`From` is supported for `UPDATE` in PostgreSQL, DuckDB, Snowflake, SQLite, and
+SQL Server, and is rejected in MySQL, Oracle, and ClickHouse. `Returning` is
+provided by PostgreSQL, DuckDB, and SQLite. Aliased update targets are rejected
+in SQL Server and ClickHouse. ClickHouse renders its mutation syntax
+(`ALTER TABLE ... UPDATE ... WHERE ...`) and requires `Where`.
+
 Expressions include `Case` with `When` and optional `Else` branches, an optional
 leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
 scalar expression, as a derived table via `From(As(query, "alias"))`, or inside

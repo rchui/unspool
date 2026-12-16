@@ -25,8 +25,10 @@ from vw.postgres.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.postgres.clauses import Offset as Offset
 from vw.postgres.clauses import On as On
 from vw.postgres.clauses import OrderBy as OrderBy
+from vw.postgres.clauses import Returning as Returning
 from vw.postgres.clauses import RightJoin as RightJoin
 from vw.postgres.clauses import Select as Select
+from vw.postgres.clauses import Set as Set
 from vw.postgres.clauses import Union as Union
 from vw.postgres.clauses import UnionAll as UnionAll
 from vw.postgres.clauses import Using as Using
@@ -67,3 +69,4 @@ from vw.postgres.expressions import Subtract as Subtract
 from vw.postgres.expressions import When as When
 from vw.postgres.query import Insert as Insert
 from vw.postgres.query import Query as Query
+from vw.postgres.query import Update as Update

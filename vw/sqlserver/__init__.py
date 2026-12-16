@@ -22,6 +22,7 @@ from vw.sqlserver.clauses import On as On
 from vw.sqlserver.clauses import OrderBy as OrderBy
 from vw.sqlserver.clauses import RightJoin as RightJoin
 from vw.sqlserver.clauses import Select as Select
+from vw.sqlserver.clauses import Set as Set
 from vw.sqlserver.clauses import Union as Union
 from vw.sqlserver.clauses import UnionAll as UnionAll
 from vw.sqlserver.clauses import Values as Values
@@ -61,3 +62,4 @@ from vw.sqlserver.expressions import Subtract as Subtract
 from vw.sqlserver.expressions import When as When
 from vw.sqlserver.query import Insert as Insert
 from vw.sqlserver.query import Query as Query
+from vw.sqlserver.query import Update as Update

@@ -25,8 +25,10 @@ from vw.sqlite.clauses import NaturalRightJoin as NaturalRightJoin
 from vw.sqlite.clauses import Offset as Offset
 from vw.sqlite.clauses import On as On
 from vw.sqlite.clauses import OrderBy as OrderBy
+from vw.sqlite.clauses import Returning as Returning
 from vw.sqlite.clauses import RightJoin as RightJoin
 from vw.sqlite.clauses import Select as Select
+from vw.sqlite.clauses import Set as Set
 from vw.sqlite.clauses import Union as Union
 from vw.sqlite.clauses import UnionAll as UnionAll
 from vw.sqlite.clauses import Using as Using
@@ -67,3 +69,4 @@ from vw.sqlite.expressions import Subtract as Subtract
 from vw.sqlite.expressions import When as When
 from vw.sqlite.query import Insert as Insert
 from vw.sqlite.query import Query as Query
+from vw.sqlite.query import Update as Update

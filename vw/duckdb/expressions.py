@@ -6,7 +6,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from vw._args import (
+from vw.duckdb.core import Expression, _RenderContext, _require_expression
+from vw.internal.normalize import (
+    normalize_arguments,
+    normalize_case_branches,
+    normalize_conditions,
+    normalize_in_values,
+)
+from vw.internal.render import (
     ADDITIVE_PRECEDENCE,
     AND_PRECEDENCE,
     COMPARISON_PRECEDENCE,
@@ -14,18 +21,12 @@ from vw._args import (
     NOT_PRECEDENCE,
     OR_PRECEDENCE,
     RAW_PRECEDENCE,
-    normalize_arguments,
-    normalize_case_branches,
-    normalize_cast_type,
-    normalize_conditions,
-    normalize_function_name,
-    normalize_in_values,
     render_binary,
     render_boolean_operand,
     render_not,
     render_operand,
 )
-from vw.duckdb.core import Expression, _RenderContext, _require_expression
+from vw.internal.validate import normalize_cast_type, normalize_function_name
 
 if TYPE_CHECKING:
     from vw.duckdb.query import Query

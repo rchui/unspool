@@ -24,6 +24,7 @@ from vw.mysql.clauses import On as On
 from vw.mysql.clauses import OrderBy as OrderBy
 from vw.mysql.clauses import RightJoin as RightJoin
 from vw.mysql.clauses import Select as Select
+from vw.mysql.clauses import Set as Set
 from vw.mysql.clauses import Union as Union
 from vw.mysql.clauses import UnionAll as UnionAll
 from vw.mysql.clauses import Using as Using
@@ -64,3 +65,4 @@ from vw.mysql.expressions import Subtract as Subtract
 from vw.mysql.expressions import When as When
 from vw.mysql.query import Insert as Insert
 from vw.mysql.query import Query as Query
+from vw.mysql.query import Update as Update

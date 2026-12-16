@@ -26,6 +26,7 @@ from vw.oracle.clauses import On as On
 from vw.oracle.clauses import OrderBy as OrderBy
 from vw.oracle.clauses import RightJoin as RightJoin
 from vw.oracle.clauses import Select as Select
+from vw.oracle.clauses import Set as Set
 from vw.oracle.clauses import Union as Union
 from vw.oracle.clauses import UnionAll as UnionAll
 from vw.oracle.clauses import Using as Using
@@ -66,3 +67,4 @@ from vw.oracle.expressions import Subtract as Subtract
 from vw.oracle.expressions import When as When
 from vw.oracle.query import Insert as Insert
 from vw.oracle.query import Query as Query
+from vw.oracle.query import Update as Update

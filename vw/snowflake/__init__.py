@@ -26,6 +26,7 @@ from vw.snowflake.clauses import On as On
 from vw.snowflake.clauses import OrderBy as OrderBy
 from vw.snowflake.clauses import RightJoin as RightJoin
 from vw.snowflake.clauses import Select as Select
+from vw.snowflake.clauses import Set as Set
 from vw.snowflake.clauses import Union as Union
 from vw.snowflake.clauses import UnionAll as UnionAll
 from vw.snowflake.clauses import Using as Using
@@ -66,3 +67,4 @@ from vw.snowflake.expressions import Subtract as Subtract
 from vw.snowflake.expressions import When as When
 from vw.snowflake.query import Insert as Insert
 from vw.snowflake.query import Query as Query
+from vw.snowflake.query import Update as Update
