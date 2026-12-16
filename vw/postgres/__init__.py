@@ -1,5 +1,6 @@
 """Low-level PostgreSQL SQL fragment components."""
 
+from vw.paramstyle import ParamStyle as ParamStyle
 from vw.postgres.clauses import As as As
 from vw.postgres.clauses import Asc as Asc
 from vw.postgres.clauses import CrossJoin as CrossJoin
@@ -70,3 +71,4 @@ from vw.postgres.expressions import When as When
 from vw.postgres.query import Insert as Insert
 from vw.postgres.query import Query as Query
 from vw.postgres.query import Update as Update
+from vw.postgres.query import render as render

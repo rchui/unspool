@@ -70,3 +70,5 @@ from vw.duckdb.expressions import When as When
 from vw.duckdb.query import Insert as Insert
 from vw.duckdb.query import Query as Query
 from vw.duckdb.query import Update as Update
+from vw.duckdb.query import render as render
+from vw.paramstyle import ParamStyle as ParamStyle

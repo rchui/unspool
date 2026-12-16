@@ -51,25 +51,34 @@ provide `SELECT`, `FROM`, and `WHERE`, a few expression nodes, identifier
 quoting, and parameters. It is a starting point for the component model, not a
 claim that these are the only required constructs.
 
-The initial parameter forms match common Python driver conventions:
+Identifier quoting and default parameter forms:
 
-| Dialect | Identifier quotes | Parameter |
+| Dialect | Identifier quotes | Default parameter style |
 | --- | --- | --- |
-| PostgreSQL | `"name"` | `%(name)s` |
-| MySQL | `` `name` `` | `%(name)s` |
-| DuckDB | `"name"` | `$name` |
-| Snowflake | `"name"` | `%(name)s` |
-| SQLite | `"name"` | `?` positional |
-| SQL Server | `[name]` | `?` positional |
-| Oracle | `"name"` | `:name` |
-| ClickHouse | `` `name` `` | `%(name)s` |
+| PostgreSQL | `"name"` | `%(name)s` (`PYFORMAT`) |
+| MySQL | `` `name` `` | `%(name)s` (`PYFORMAT`) |
+| DuckDB | `"name"` | `$name` (`DOLLAR_NAMED`) |
+| Snowflake | `"name"` | `%(name)s` (`PYFORMAT`) |
+| SQLite | `"name"` | `?` (`QMARK`) |
+| SQL Server | `[name]` | `?` (`QMARK`) |
+| Oracle | `"name"` | `:name` (`NAMED`) |
+| ClickHouse | `` `name` `` | `%(name)s` (`PYFORMAT`) |
 
-Named-parameter dialects return a `params` dict. SQLite and SQL Server use
-positional `?` placeholders and return a `params` tuple in render order;
-parameter names there are labels only and may be repeated. Oracle stores
-unquoted identifiers in uppercase, so `Column`, `Table`, and `As` normalize
-names to uppercase before quoting unless `preserve_case=True` is passed;
-Oracle bind names are validated case-insensitively.
+Parameter syntax is a rendering choice, not fixed by the SQL dialect, because
+one dialect may be used with multiple drivers. Each statement accepts a shared
+`vw.ParamStyle` at render time and every dialect supports the full set:
+`QMARK` (`?`), `NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`),
+`PYFORMAT` (`%(name)s`), `DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`).
+Named styles return a `params` dict and reject duplicate parameter names;
+Oracle checks names case-insensitively. Positional styles return a `params`
+tuple in render order, and parameter names there are labels only and may be
+repeated or non-identifiers. Dialect rendering and parameter binding stay
+separated: fragments own dialect SQL and identifier quoting, while the render
+context owns placeholder formatting and parameter collection.
+
+Oracle stores unquoted identifiers in uppercase, so `Column`, `Table`, and `As`
+normalize names to uppercase before quoting unless `preserve_case=True` is
+passed; Oracle bind names are validated case-insensitively.
 
 MySQL and ClickHouse `%(name)s` placeholders follow driver-side interpolation
 rather than server-side prepared binds, so those drivers substitute values into
@@ -97,8 +106,11 @@ Connector/Python](https://dev.mysql.com/doc/connector-python/en/connector-python
 The same model covers `INSERT` and `UPDATE` and should grow to cover other SQL
 statement families, including `DELETE` and `CREATE`, using components that
 correspond to their dialect syntax. Dialects can add or omit constructs according to their SQL
-support. Optional package extras can install dialect-specific dependencies;
-the public APIs remain separated by dialect module/package.
+support. The core package has no database driver dependencies; applications
+choose and install their own drivers, and the public APIs remain separated by
+dialect module/package. If a driver- or library-specific integration is added
+later, it belongs in a separate module and optional extra rather than making
+drivers part of the core install.
 
 ## Why this direction
 
@@ -116,7 +128,6 @@ the public APIs remain separated by dialect module/package.
 `mise` is the project task and Python-version entry point. The Python project
 continues to use the existing `uv`, `pytest`, `ruff`, and `ty` tooling; mise
 pins Python and exposes the common tasks. The Makefile remains a thin
-compatibility wrapper around those tasks. Install dialect drivers through
-extras when needed, such as `vw[postgres]`, `vw[mysql]`, `vw[duckdb]`,
-`vw[snowflake]`, `vw[sqlserver]`, `vw[oracle]`, and `vw[clickhouse]`; SQLite
-uses the standard library `sqlite3` driver.
+compatibility wrapper around those tasks. Install whichever database driver
+your application uses directly; `vw` does not install or import drivers itself.
+SQLite uses the standard library `sqlite3` driver.

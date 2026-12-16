@@ -1,5 +1,6 @@
 """Low-level Snowflake SQL fragment components."""
 
+from vw.paramstyle import ParamStyle as ParamStyle
 from vw.snowflake.clauses import As as As
 from vw.snowflake.clauses import Asc as Asc
 from vw.snowflake.clauses import CrossJoin as CrossJoin
@@ -68,3 +69,4 @@ from vw.snowflake.expressions import When as When
 from vw.snowflake.query import Insert as Insert
 from vw.snowflake.query import Query as Query
 from vw.snowflake.query import Update as Update
+from vw.snowflake.query import render as render

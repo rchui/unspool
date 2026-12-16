@@ -1,5 +1,6 @@
 """Low-level SQL Server SQL fragment components."""
 
+from vw.paramstyle import ParamStyle as ParamStyle
 from vw.sqlserver.clauses import As as As
 from vw.sqlserver.clauses import Asc as Asc
 from vw.sqlserver.clauses import CrossJoin as CrossJoin
@@ -63,3 +64,4 @@ from vw.sqlserver.expressions import When as When
 from vw.sqlserver.query import Insert as Insert
 from vw.sqlserver.query import Query as Query
 from vw.sqlserver.query import Update as Update
+from vw.sqlserver.query import render as render

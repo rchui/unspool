@@ -7,7 +7,7 @@ SQL text plus bound parameters.
 The initial implementation provides the same small fragment API for
 PostgreSQL, MySQL, DuckDB, Snowflake, SQLite, SQL Server, Oracle, and
 ClickHouse. Each module has its own component types, identifier quoting, and
-parameter syntax. For example:
+default parameter syntax. For example:
 
 ```python
 from vw.postgres import Column, Eq, From, Param, Query, Select, Table, Where
@@ -26,12 +26,38 @@ assert sql.params == {"active": True}
 Use `vw.mysql`, `vw.duckdb`, `vw.snowflake`, `vw.sqlite`, `vw.sqlserver`,
 `vw.oracle`, or `vw.clickhouse` in the same way. `Query` emits clauses in SQL
 order regardless of the order in which they are passed. `Param` values stay
-separate from SQL text. Named-parameter dialects return a `params` dict;
-SQLite and SQL Server use `?` placeholders and return a `params` tuple in
-render order. Oracle stores unquoted identifiers in uppercase, so `vw.oracle`
-normalizes names to uppercase before quoting by default; pass
-`preserve_case=True` to `Column`, `Table`, or `As` for quoted case-sensitive
-names.
+separate from SQL text.
+
+Each dialect renders with a default parameter style, and every statement also
+supports rendering with an explicit shared `ParamStyle`:
+
+```python
+from vw import ParamStyle
+from vw.postgres import Param, Query, Select, render
+
+query = Query(Select(Param("active", True)))
+
+named = render(query, paramstyle=ParamStyle.NAMED)
+assert named.query == "SELECT :active"
+assert named.params == {"active": True}
+
+positional = render(query, paramstyle=ParamStyle.QMARK)
+assert positional.query == "SELECT ?"
+assert positional.params == (True,)
+```
+
+The same `paramstyle=` keyword is accepted by the `.render()` method on
+`Query`, `Insert`, and `Update`. Available styles are `QMARK` (`?`),
+`NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`), `PYFORMAT` (`%(name)s`),
+`DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`). Named styles return a
+`params` dict and reject duplicate names; positional styles return a `params`
+tuple in render order and treat names as labels only. The defaults are
+`PYFORMAT` for PostgreSQL, MySQL, Snowflake, and ClickHouse; `DOLLAR_NAMED`
+for DuckDB; `QMARK` for SQLite and SQL Server; and `NAMED` for Oracle.
+
+Oracle stores unquoted identifiers in uppercase, so `vw.oracle` normalizes
+names to uppercase before quoting by default; pass `preserve_case=True` to
+`Column`, `Table`, or `As` for quoted case-sensitive names.
 
 Queries also support `GroupBy`, `Having`, `With` CTEs, and the set operations
 `Union`, `UnionAll`, `Intersect`, and `Except`. A `Query` accepts at most one

@@ -66,3 +66,5 @@ from vw.mysql.expressions import When as When
 from vw.mysql.query import Insert as Insert
 from vw.mysql.query import Query as Query
 from vw.mysql.query import Update as Update
+from vw.mysql.query import render as render
+from vw.paramstyle import ParamStyle as ParamStyle

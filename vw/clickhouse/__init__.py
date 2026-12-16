@@ -68,3 +68,5 @@ from vw.clickhouse.expressions import When as When
 from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query
 from vw.clickhouse.query import Update as Update
+from vw.clickhouse.query import render as render
+from vw.paramstyle import ParamStyle as ParamStyle
