@@ -130,7 +130,7 @@ def describe_cross_dialect_parameter_style_parity() -> None:
             assert inserted.params == (1,)
 
             if module is vw.clickhouse:
-                update = module.AlterTable(
+                update = module.Alter(
                     module.Table("t"),
                     module.Update(module.Column("v"), module.Param("v", 1)),
                     module.Where(module.Eq(module.Column("id"), module.Param("id", 2))),
@@ -144,6 +144,33 @@ def describe_cross_dialect_parameter_style_parity() -> None:
             updated = update.render(paramstyle=ParamStyle.NAMED)
             assert updated.query == update_sql
             assert updated.params == {"v": 1, "id": 2}
+
+    def it_renders_delete_with_explicit_styles() -> None:
+        expected_delete_sql = {
+            vw.postgres: 'DELETE FROM "t" WHERE "id" = :id',
+            vw.mysql: "DELETE FROM `t` WHERE `id` = :id",
+            vw.duckdb: 'DELETE FROM "t" WHERE "id" = :id',
+            vw.snowflake: 'DELETE FROM "t" WHERE "id" = :id',
+            vw.sqlite: 'DELETE FROM "t" WHERE "id" = :id',
+            vw.sqlserver: "DELETE FROM [t] WHERE [id] = :id",
+            vw.oracle: 'DELETE FROM "T" WHERE "ID" = :id',
+            vw.clickhouse: "ALTER TABLE `t` DELETE WHERE `id` = :id",
+        }
+        for module, *_ in _DIALECTS:
+            if module is vw.clickhouse:
+                delete = module.Alter(
+                    module.Table("t"),
+                    module.Delete(),
+                    module.Where(module.Eq(module.Column("id"), module.Param("id", 2))),
+                )
+            else:
+                delete = module.Delete(
+                    module.Table("t"),
+                    module.Where(module.Eq(module.Column("id"), module.Param("id", 2))),
+                )
+            deleted = delete.render(paramstyle=ParamStyle.NAMED)
+            assert deleted.query == expected_delete_sql[module]
+            assert deleted.params == {"id": 2}
 
     def it_allows_repeated_and_non_identifier_names_in_positional_styles() -> None:
         expected_sql = {

@@ -47,8 +47,8 @@ assert positional.params == (True,)
 ```
 
 The same `paramstyle=` keyword is accepted by the `.render()` method on
-`Query`, `Insert`, `Update`, and ClickHouse's `AlterTable`. Available styles
-are `QMARK` (`?`), `NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`),
+`Query`, `Insert`, `Update`, `Delete`, and ClickHouse's `Alter`. Available
+styles are `QMARK` (`?`), `NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`),
 `PYFORMAT` (`%(name)s`), `DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`). Named styles return a
 `params` dict and reject duplicate names; positional styles return a `params`
 tuple in render order and treat names as labels only. The defaults are
@@ -113,17 +113,52 @@ assert statement.render().params == {"email": "a@example.com", "id": 1}
 SQL Server, and is rejected in MySQL, Oracle, and ClickHouse. `Returning` is
 provided by PostgreSQL, DuckDB, and SQLite. Aliased update targets are rejected
 in SQL Server and ClickHouse. ClickHouse exposes its mutation syntax directly
-through `AlterTable` with `Update` assignments and a required `Where` clause:
+through `Alter` with `Update` assignments or a `Delete` clause and a
+required `Where` clause:
 
 ```python
-from vw.clickhouse import AlterTable, Column, Eq, Param, Table, Update, Where
+from vw.clickhouse import Alter, Column, Eq, Param, Table, Update, Where
 
-statement = AlterTable(
+statement = Alter(
     Table("users"),
     Update(Column("email"), Param("email", "a@example.com")),
     Where(Eq(Column("id"), Param("id", 1))),
 )
 assert statement.render().query == ("ALTER TABLE `users` UPDATE `email` = %(email)s WHERE `id` = %(id)s")
+```
+
+`Delete` is a top-level statement that composes a target `Table` (or an
+`As`-aliased table where the dialect supports target aliases), optional `With`
+and `Where` clauses, and optional extra source clauses in any order. `Returning`
+is provided by PostgreSQL, DuckDB, and SQLite. PostgreSQL, DuckDB, Snowflake,
+and MySQL accept `Using` with table sources for multi-table deletes, while SQL
+Server accepts `From`; SQLite and Oracle reject extra source clauses. MySQL
+`Using` must include the target table (or matching aliased target) in its
+source references. Aliased delete targets are rejected in SQL Server:
+
+```python
+from vw.postgres import Column, Delete, Eq, Param, Returning, Table, Where
+
+statement = Delete(
+    Table("users"),
+    Where(Eq(Column("id"), Param("id", 1))),
+    Returning(Column("id")),
+)
+assert statement.render().query == ('DELETE FROM "users" WHERE "id" = %(id)s RETURNING "id"')
+```
+
+ClickHouse models its deletion mutation through `Alter` with `Delete()`
+and the same required `Where` clause as `Update`:
+
+```python
+from vw.clickhouse import Alter, Column, Delete, Eq, Param, Table, Where
+
+statement = Alter(
+    Table("users"),
+    Delete(),
+    Where(Eq(Column("id"), Param("id", 1))),
+)
+assert statement.render().query == "ALTER TABLE `users` DELETE WHERE `id` = %(id)s"
 ```
 
 Expressions include `Case` with `When` and optional `Else` branches, an optional
@@ -144,8 +179,9 @@ Dialect notes:
   require current ClickHouse releases.
 - Dialect-native renames are intentional in this pre-1.0 API: use Oracle
   `Minus`/`FetchFirst` instead of `Except`/`Limit`, SQL Server `FetchNext`
-  instead of `Limit`, and ClickHouse `AlterTable` with `Update` assignments
-  instead of the former top-level `Update`/`Set` form.
+  instead of `Limit`, ClickHouse `Alter` with `Update` assignments or
+  `Delete` clauses instead of top-level mutations, and dialect-specific
+  `Using`/`From` sources for `Delete`.
 
 See [the design](docs/design.md) for the goals, rationale, and direction of the
 library.

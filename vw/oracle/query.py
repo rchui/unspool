@@ -277,6 +277,69 @@ class Update:
         return statement
 
 
+@dataclass(frozen=True, init=False)
+class Delete:
+    clauses: tuple[Fragment, ...]
+
+    def __init__(self, *clauses: Fragment) -> None:
+        for clause in clauses:
+            _require_fragment(clause, "Delete clause")
+        object.__setattr__(self, "clauses", clauses)
+
+    @overload
+    def render(self) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+
+    @overload
+    def render(self, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+
+    @overload
+    def render(self, *, paramstyle: ParamStyle) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
+
+    def render(self, *, paramstyle: ParamStyle = DEFAULT_PARAMSTYLE) -> SQL[Any]:
+        context = _RenderContext(paramstyle)
+        return SQL(query=self._render_in_context(context), params=context.finish())
+
+    def _render_in_context(self, context: _RenderContext) -> str:
+        targets: list[Fragment] = []
+        withs: list[With] = []
+        wheres: list[Where] = []
+        for clause in self.clauses:
+            if isinstance(clause, Table) or (isinstance(clause, As) and isinstance(clause.expression, Table)):
+                targets.append(clause)
+            elif isinstance(clause, With):
+                withs.append(clause)
+            elif isinstance(clause, Where):
+                wheres.append(clause)
+            elif isinstance(clause, From):
+                raise ValueError("Oracle does not support From clauses in Delete statements")
+            elif isinstance(clause, Using):
+                raise ValueError("Oracle does not support Using clauses in Delete statements")
+            else:
+                raise ValueError(
+                    f"Delete does not support {type(clause).__name__} clauses; Delete requires exactly one Table target",
+                )
+        if not targets:
+            raise ValueError("Delete requires exactly one Table target")
+        if len(targets) > 1:
+            raise ValueError("Delete allows at most one Table target")
+        if len(withs) > 1:
+            raise ValueError("Delete allows at most one With clause")
+        if len(wheres) > 1:
+            raise ValueError("Delete allows at most one Where clause")
+        with_sql = withs[0]._render(context) if withs else None
+        target = targets[0]
+        target_sql = target._render_table(context) if isinstance(target, As) else target._render(context)
+        statement = f"DELETE FROM {target_sql}"
+        if wheres:
+            statement += " " + wheres[0]._render(context)
+        if with_sql is not None:
+            return f"{with_sql} {statement}"
+        return statement
+
+
 def _clause_order(clause: Fragment) -> int:
     for index, clause_type in enumerate(_CLAUSE_ORDER):
         if isinstance(clause, clause_type):
@@ -285,31 +348,33 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Update) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | Update | Delete) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Update, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
-
-
-@overload
-def render(statement: Query | Insert | Update, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+def render(statement: Query | Insert | Update | Delete, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | Update | Delete, *, paramstyle: PositionalParamStyle
+) -> SQL[tuple[Any, ...]]: ...
+
+
+@overload
+def render(
+    statement: Query | Insert | Update | Delete,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | Update | Delete,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Update)):
-        raise TypeError("render requires an Oracle Query, Insert, or Update")
+    if not isinstance(statement, (Query, Insert, Update, Delete)):
+        raise TypeError("render requires an Oracle Query, Insert, Update, or Delete")
     return statement.render(paramstyle=paramstyle)

@@ -68,6 +68,7 @@ from vw.postgres.expressions import Or as Or
 from vw.postgres.expressions import Raw as Raw
 from vw.postgres.expressions import Subtract as Subtract
 from vw.postgres.expressions import When as When
+from vw.postgres.query import Delete as Delete
 from vw.postgres.query import Insert as Insert
 from vw.postgres.query import Query as Query
 from vw.postgres.query import Update as Update

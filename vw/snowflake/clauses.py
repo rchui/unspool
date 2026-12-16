@@ -12,6 +12,7 @@ from vw.internal.normalize import (
     normalize_assignments,
     normalize_into_columns,
     normalize_join_columns,
+    normalize_using,
     normalize_value_rows,
 )
 from vw.internal.render import render_count
@@ -219,6 +220,8 @@ def _resolve_join_condition(
         on = None
     if using is not None:
         if isinstance(using, Using):
+            if using.sources:
+                raise ValueError("Join using requires columns")
             using_columns = cast("tuple[object, ...]", using.columns)
         else:
             using_columns = normalize_join_columns(
@@ -293,29 +296,34 @@ _JOIN_PREFIXES = {
 @dataclass(frozen=True, init=False)
 class Using(Fragment):
     columns: tuple[Column, ...]
+    sources: tuple[Fragment, ...]
 
-    def __init__(self, *items: Fragment | Iterable[Fragment], columns: object | None = None) -> None:
-        if columns is not None:
-            if items:
-                raise TypeError("Using accepts columns either positionally or by keyword, not both")
-            source: object = columns
-        elif len(items) == 1 and not isinstance(items[0], Column):
-            source = items[0]
-        else:
-            source = items
-        raw = normalize_join_columns(
-            source,
-            name="Using",
+    def __init__(self, *items: object, columns: object | None = None) -> None:
+        raw_columns, raw_sources = normalize_using(
+            items,
+            columns,
             dialect="Snowflake",
-            fragment_type=Fragment,
-            require=_require_using_column,
+            column_type=Column,
+            is_source=_is_using_source,
+            require_source=_require_using_source,
         )
-        object.__setattr__(self, "columns", cast("tuple[Column, ...]", raw))
+        object.__setattr__(self, "columns", cast("tuple[Column, ...]", raw_columns))
+        object.__setattr__(self, "sources", raw_sources)
 
     @override
     def _render(self, context: _RenderContext) -> str:
-        rendered = ", ".join(column._render(context) for column in self.columns)
-        return f"USING ({rendered})"
+        if self.columns:
+            rendered = ", ".join(column._render(context) for column in self.columns)
+            return f"USING ({rendered})"
+        parts: list[str] = []
+        for source in self.sources:
+            if isinstance(source, Join):
+                if not parts:
+                    raise ValueError("Using source must start with a table or alias expression")
+                parts[-1] += " " + source._render(context)
+            else:
+                parts.append(source._render(context))
+        return "USING " + ", ".join(parts)
 
 
 @dataclass(frozen=True, init=False)
@@ -440,6 +448,27 @@ def _require_using_column(column: object, location: str) -> None:
         raise TypeError(f"{location} must be a Snowflake Column fragment")
     if "." in column.name:
         raise ValueError(f"{location} must be unqualified: {column.name}")
+
+
+def _is_using_source(fragment: object) -> bool:
+    return isinstance(fragment, (Table, As, Join))
+
+
+def _require_using_source(fragment: object, location: str) -> None:
+    _require_fragment(fragment, location)
+    if isinstance(fragment, Table):
+        return
+    if isinstance(fragment, Join):
+        _require_using_source(fragment.source, location)
+        return
+    if isinstance(fragment, As):
+        if isinstance(fragment.expression, Table):
+            return
+        from vw.snowflake.query import Query
+
+        if isinstance(fragment.expression, Query):
+            return
+    raise ValueError(f"{location} must be a table, alias, or join source")
 
 
 def _require_source(fragment: object, location: str) -> None:

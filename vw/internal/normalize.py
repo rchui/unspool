@@ -75,6 +75,69 @@ def normalize_join_columns(
     return raw
 
 
+def normalize_using(
+    items: tuple[object, ...],
+    keyword_columns: object | None,
+    *,
+    dialect: str,
+    column_type: type[Any],
+    is_source: Callable[[object], bool],
+    require_source: Callable[[object, str], None],
+) -> tuple[tuple[object, ...], tuple[object, ...]]:
+    if keyword_columns is not None:
+        if items:
+            raise TypeError("Using accepts columns either positionally or by keyword, not both")
+        source: object = keyword_columns
+        force_columns = True
+    elif not items:
+        source = ()
+        force_columns = True
+    else:
+        force_columns = False
+        if len(items) == 1 and isinstance(items[0], Iterable) and not isinstance(items[0], (str, bytes)):
+            source = items[0]
+        else:
+            source = items
+
+    if isinstance(source, (str, bytes)):
+        raw: tuple[object, ...] = (source,)
+    elif isinstance(source, Iterable):
+        _require_ordered(source, name="Using")
+        raw = tuple(source)
+    else:
+        raw = (source,)
+
+    if not raw:
+        raise ValueError("Using requires at least one column")
+
+    if force_columns:
+        return _normalize_using_columns(raw, dialect=dialect, column_type=column_type)
+
+    source_flags = [is_source(item) for item in raw]
+    if any(source_flags):
+        if not all(source_flags):
+            raise TypeError("Using accepts either columns or table sources, not a mix")
+        for item in raw:
+            require_source(item, "Using source")
+        return (), raw
+
+    return _normalize_using_columns(raw, dialect=dialect, column_type=column_type)
+
+
+def _normalize_using_columns(
+    raw: tuple[object, ...],
+    *,
+    dialect: str,
+    column_type: type[Any],
+) -> tuple[tuple[object, ...], tuple[object, ...]]:
+    for item in raw:
+        if not isinstance(item, column_type):
+            raise TypeError(f"Using column must be a {dialect} Column fragment")
+        if "." in item.name:
+            raise ValueError(f"Using column must be unqualified: {item.name}")
+    return raw, ()
+
+
 def normalize_into_columns(
     items: tuple[object, ...],
     keyword_columns: object | None,

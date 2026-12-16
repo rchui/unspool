@@ -61,6 +61,7 @@ from vw.sqlserver.expressions import Or as Or
 from vw.sqlserver.expressions import Raw as Raw
 from vw.sqlserver.expressions import Subtract as Subtract
 from vw.sqlserver.expressions import When as When
+from vw.sqlserver.query import Delete as Delete
 from vw.sqlserver.query import Insert as Insert
 from vw.sqlserver.query import Query as Query
 from vw.sqlserver.query import Update as Update
