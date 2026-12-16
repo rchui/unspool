@@ -29,20 +29,21 @@ def normalize_cast_type(value: object, *, dialect: str) -> str:
         if char not in _CAST_TYPE_CHARS:
             raise ValueError(f"Cast type must be a valid {dialect} SQL type")
         if quote is not None:
-            if char == quote:
-                if index + 1 < len(normalized) and normalized[index + 1] == quote:
-                    index += 2
-                    continue
-                quote = None
+            if char != quote:
+                index += 1
+                continue
+            if index + 1 < len(normalized) and normalized[index + 1] == quote:
+                index += 2
+                continue
+            quote = None
             index += 1
             continue
         if char in ("'", '"'):
             quote = char
         elif char in "([":
             stack.append(")" if char == "(" else "]")
-        elif char in ")]":
-            if not stack or stack.pop() != char:
-                raise ValueError(f"Cast type has unbalanced delimiters ({dialect})")
+        elif char in ")]" and (not stack or stack.pop() != char):
+            raise ValueError(f"Cast type has unbalanced delimiters ({dialect})")
         index += 1
 
     if quote is not None:

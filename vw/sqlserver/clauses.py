@@ -6,6 +6,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
+from typing_extensions import override
+
 from vw.internal.normalize import (
     normalize_assignments,
     normalize_into_columns,
@@ -30,6 +32,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Distinct(Fragment):
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "DISTINCT"
 
@@ -50,6 +53,7 @@ class Select(Fragment):
         object.__setattr__(self, "columns", items)
         object.__setattr__(self, "distinct", distinct)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         if not self.columns:
             raise ValueError("Select requires at least one expression")
@@ -75,6 +79,7 @@ class Into(Fragment):
         object.__setattr__(self, "table", table)
         object.__setattr__(self, "columns", tuple(normalized))
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         rendered = f"INTO {self.table._render(context)}"
         if self.columns:
@@ -102,6 +107,7 @@ class Values(Fragment):
         )
         object.__setattr__(self, "rows", normalized)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         rows = ", ".join("(" + ", ".join(value._render(context) for value in row) + ")" for row in self.rows)
         return f"VALUES {rows}"
@@ -109,6 +115,7 @@ class Values(Fragment):
 
 @dataclass(frozen=True)
 class DefaultValues(Fragment):
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "DEFAULT VALUES"
 
@@ -131,6 +138,7 @@ class Set(Fragment):
     def _render_assignments(self, context: _RenderContext) -> str:
         return ", ".join(f"{column._render(context)} = {value._render(context)}" for column, value in self.assignments)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "SET " + self._render_assignments(context)
 
@@ -171,6 +179,7 @@ class As(Fragment):
             raise ValueError("As expression must be an aliasable expression")
         _require_alias(self.alias, "As alias")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"{self.expression._render(context)} AS {_quote_alias(self.alias)}"
 
@@ -184,6 +193,7 @@ class On(Fragment):
         if isinstance(self.condition, On):
             raise ValueError("On condition must not be an On fragment")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "ON " + self.condition._render(context)
 
@@ -209,11 +219,10 @@ def _resolve_join_condition(
     if _JOIN_PREFIXES[normalized] == "CROSS JOIN":
         if on is not None:
             raise ValueError("Cross Join does not accept an ON condition")
+    elif on is not None:
+        _require_fragment(on, "Join condition")
     else:
-        if on is not None:
-            _require_fragment(on, "Join condition")
-        else:
-            raise ValueError("Join requires an ON condition or a USING condition")
+        raise ValueError("Join requires an ON condition or a USING condition")
 
     return normalized, on, ()
 
@@ -265,6 +274,7 @@ class Join(Fragment):
         object.__setattr__(self, "on", resolved_on)
         object.__setattr__(self, "kind", normalized)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         rendered = f"{_JOIN_PREFIXES[self.kind]} {self.source._render(context)}"
         if self.on is not None:
@@ -319,6 +329,7 @@ class From(Fragment):
         object.__setattr__(self, "source", source)
         object.__setattr__(self, "joins", joins)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         rendered = "FROM " + self.source._render(context)
         if self.joins:
@@ -333,6 +344,7 @@ class Where(Fragment):
     def __post_init__(self) -> None:
         _require_fragment(self.condition, "Where condition")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "WHERE " + self.condition._render(context)
 
@@ -348,6 +360,7 @@ class GroupBy(Fragment):
             _require_fragment(expression, "GroupBy expression")
         object.__setattr__(self, "expressions", expressions)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "GROUP BY " + ", ".join(expression._render(context) for expression in self.expressions)
 
@@ -359,6 +372,7 @@ class Having(Fragment):
     def __post_init__(self) -> None:
         _require_fragment(self.condition, "Having condition")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "HAVING " + self.condition._render(context)
 
@@ -378,6 +392,7 @@ class _SetOperation(Fragment):
     def __post_init__(self) -> None:
         _require_query(self.query, f"{type(self).__name__} query")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         rendered = self.query._render_in_context(context)
         if self.query._needs_parentheses_in_set_operation():
@@ -424,6 +439,7 @@ class With(Fragment):
         object.__setattr__(self, "ctes", tuple(normalized))
         object.__setattr__(self, "recursive", recursive)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         rendered = []
         for name, query, columns in self.ctes:
@@ -452,11 +468,10 @@ def _normalize_cte(cte: object) -> tuple[str, Query, tuple[str, ...]]:
         raw_columns = cte[2]
         if isinstance(raw_columns, (str, bytes)) or not isinstance(raw_columns, Iterable):
             raise TypeError("With columns must be an ordered iterable of strings")
-        columns = tuple(raw_columns)
+        columns = tuple(cast("str", column) for column in raw_columns)
         for column in columns:
             _require_alias(column, "With column")
-        columns = cast(tuple[str, ...], columns)
-    return (cast(str, name), cast("Query", query), columns)
+    return (cast("str", name), cast("Query", query), columns)
 
 
 @dataclass(frozen=True)
@@ -466,6 +481,7 @@ class Asc(Fragment):
     def __post_init__(self) -> None:
         _require_fragment(self.expression, "Asc expression")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"{self.expression._render(context)} ASC"
 
@@ -477,6 +493,7 @@ class Desc(Fragment):
     def __post_init__(self) -> None:
         _require_fragment(self.expression, "Desc expression")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"{self.expression._render(context)} DESC"
 
@@ -492,6 +509,7 @@ class OrderBy(Fragment):
             _require_fragment(term, "OrderBy term")
         object.__setattr__(self, "terms", terms)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return "ORDER BY " + ", ".join(term._render(context) for term in self.terms)
 
@@ -505,6 +523,7 @@ class Limit(Fragment):
     def __post_init__(self) -> None:
         validate_count(self.count, name="Limit", param_type=Param)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"FETCH NEXT {render_count(self.count, context)} ROWS ONLY"
 
@@ -518,6 +537,7 @@ class Offset(Fragment):
     def __post_init__(self) -> None:
         validate_count(self.count, name="Offset", param_type=Param)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"OFFSET {render_count(self.count, context)} ROWS"
 

@@ -55,11 +55,11 @@ def describe_order_by() -> None:
 
     def it_rejects_foreign_fragments() -> None:
         with pytest.raises(TypeError, match="Snowflake fragment"):
-            vw.OrderBy(cast(vw.Expression, other.Column("id")))
+            vw.OrderBy(cast("vw.Expression", other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Asc(cast(vw.Expression, other.Column("id")))
+            vw.Asc(cast("vw.Expression", other.Column("id")))
         with pytest.raises(TypeError):
-            vw.Desc(cast(vw.Expression, other.Column("id")))
+            vw.Desc(cast("vw.Expression", other.Column("id")))
 
 
 def describe_limit() -> None:
@@ -83,11 +83,11 @@ def describe_limit() -> None:
             vw.Limit(-1)
         for value in (True, 1.5, "10", None, vw.Column("n")):
             with pytest.raises(TypeError, match="non-negative integer or Param"):
-                vw.Limit(cast(vw.Param, value))
+                vw.Limit(cast("vw.Param", value))
 
     def it_rejects_foreign_parameters() -> None:
         with pytest.raises(TypeError):
-            vw.Limit(cast(vw.Param, other.Param("limit", 1)))
+            vw.Limit(cast("vw.Param", other.Param("limit", 1)))
 
 
 def describe_offset() -> None:
@@ -118,11 +118,11 @@ def describe_offset() -> None:
             vw.Offset(-1)
         for value in (True, 1.5, "10", None, vw.Column("n")):
             with pytest.raises(TypeError, match="non-negative integer or Param"):
-                vw.Offset(cast(vw.Param, value))
+                vw.Offset(cast("vw.Param", value))
 
     def it_rejects_foreign_parameters() -> None:
         with pytest.raises(TypeError):
-            vw.Offset(cast(vw.Param, other.Param("offset", 1)))
+            vw.Offset(cast("vw.Param", other.Param("offset", 1)))
 
 
 def describe_aliases() -> None:
@@ -155,9 +155,9 @@ def describe_aliases() -> None:
         with pytest.raises(ValueError, match="must not be empty"):
             vw.As(vw.Column("id"), "")
         with pytest.raises(TypeError, match="must be a string"):
-            vw.As(vw.Column("id"), cast(str, 1))
+            vw.As(vw.Column("id"), cast("str", 1))  # ty: ignore[disjoint-cast]
         with pytest.raises(TypeError, match="fragment"):
-            vw.As(cast(vw.Expression, other.Column("id")), "user_id")
+            vw.As(cast("vw.Expression", other.Column("id")), "user_id")
         with pytest.raises(ValueError, match="cannot wrap"):
             vw.As(vw.As(vw.Column("id"), "a"), "b")
         with pytest.raises(ValueError, match="aliasable"):
@@ -229,13 +229,13 @@ def describe_joins() -> None:
                 kind="cross",
             )
         with pytest.raises(TypeError, match="Join condition"):
-            vw.Join(vw.Table("orders"), cast(vw.Expression, other.Column("id")))
+            vw.Join(vw.Table("orders"), cast("vw.Expression", other.Column("id")))
         with pytest.raises(TypeError, match="Join source"):
-            vw.Join(cast(vw.Expression, other.Table("orders")), vw.Eq(vw.Column("a"), vw.Column("b")))
+            vw.Join(cast("vw.Expression", other.Table("orders")), vw.Eq(vw.Column("a"), vw.Column("b")))
 
     def it_rejects_non_join_extra_from_sources() -> None:
         with pytest.raises(TypeError, match="From join"):
-            vw.From(vw.Table("users"), cast(vw.Join, vw.Table("orders")))
+            vw.From(vw.Table("users"), cast("vw.Join", vw.Table("orders")))
 
 
 def describe_group_by_and_having() -> None:
@@ -261,9 +261,9 @@ def describe_group_by_and_having() -> None:
         with pytest.raises(ValueError, match="at least one expression"):
             vw.GroupBy()
         with pytest.raises(TypeError, match="Snowflake fragment"):
-            vw.GroupBy(cast(vw.Fragment, other.Column("id")))
+            vw.GroupBy(cast("vw.Fragment", other.Column("id")))
         with pytest.raises(TypeError, match="Snowflake fragment"):
-            vw.Having(cast(vw.Fragment, other.Column("id")))
+            vw.Having(cast("vw.Fragment", other.Column("id")))
         with pytest.raises(ValueError, match="at most one GroupBy"):
             vw.Query(
                 vw.Select(vw.Column("id")),
@@ -343,7 +343,7 @@ def describe_set_operations() -> None:
         assert result.params == {"minimum": 5, "active": True}
 
     def it_rejects_foreign_queries() -> None:
-        foreign = cast(vw.Query, other.Query(other.Select(other.Column("id"))))
+        foreign = cast("vw.Query", other.Query(other.Select(other.Column("id"))))
         for operation in (vw.Union, vw.UnionAll, vw.Intersect, vw.Except):
             with pytest.raises(TypeError, match="Snowflake Query"):
                 operation(foreign)
@@ -400,11 +400,11 @@ def describe_ctes() -> None:
 
     def it_validates_ctes() -> None:
         base = vw.Query(vw.Select(vw.Column("id")))
-        foreign = cast(vw.Query, other.Query(other.Select(other.Column("id"))))
+        foreign = cast("vw.Query", other.Query(other.Select(other.Column("id"))))
         with pytest.raises(ValueError, match="at least one CTE"):
             vw.With()
         with pytest.raises(TypeError, match="tuple"):
-            vw.With(cast(object, "single"))
+            vw.With(cast("object", "single"))
         with pytest.raises(TypeError, match="Snowflake Query"):
             vw.With(("x", foreign))
         with pytest.raises(TypeError, match="Snowflake Query"):
@@ -414,7 +414,7 @@ def describe_ctes() -> None:
         with pytest.raises(ValueError, match="must not be empty"):
             vw.With(("", base))
         with pytest.raises(TypeError, match="recursive"):
-            vw.With(("x", base), recursive=cast(bool, 1))
+            vw.With(("x", base), recursive=cast("bool", 1))  # ty: ignore[disjoint-cast]
 
 
 def describe_join_using() -> None:
@@ -460,11 +460,11 @@ def describe_join_using() -> None:
         with pytest.raises(ValueError, match="does not accept a USING condition"):
             vw.Join(vw.Table("orders"), vw.Using(vw.Column("id")), kind="cross")
         with pytest.raises(TypeError, match="Column fragment"):
-            vw.Using(cast(vw.Fragment, other.Column("id")))
+            vw.Using(cast("vw.Fragment", other.Column("id")))
         with pytest.raises(TypeError, match="Column fragment"):
-            vw.Join(vw.Table("orders"), using=[cast(vw.Fragment, vw.Eq(vw.Column("a"), vw.Column("b")))])
+            vw.Join(vw.Table("orders"), using=[cast("vw.Fragment", vw.Eq(vw.Column("a"), vw.Column("b")))])
         with pytest.raises(TypeError, match="Using"):
-            vw.Using(cast(vw.Fragment, "id"))
+            vw.Using(cast("vw.Fragment", "id"))  # ty: ignore[disjoint-cast]
 
     def it_rejects_using_clauses_outside_joins() -> None:
         query = vw.Query(vw.Select(vw.Column("id")), vw.Using(vw.Column("id")))
@@ -518,6 +518,6 @@ def describe_natural_joins() -> None:
         with pytest.raises(ValueError, match="Join source"):
             vw.Join(vw.Using(vw.Column("id")), vw.Eq(vw.Column("a"), vw.Column("b")))
         with pytest.raises(TypeError, match="Join kind must be a string"):
-            vw.NaturalJoin(vw.Table("orders"), kind=cast(str, 5))
+            vw.NaturalJoin(vw.Table("orders"), kind=cast("str", 5))  # ty: ignore[disjoint-cast]
         with pytest.raises(ValueError, match="Join using"):
             vw.Join(vw.Table("orders"), using=[])

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
 
+from typing_extensions import override
+
 
 @dataclass(frozen=True)
 class SQL:
@@ -18,7 +20,7 @@ class SQL:
 class _RenderContext:
     params: list[Any]
 
-    def add_param(self, name: str, value: Any) -> str:
+    def add_param(self, _name: str, value: Any) -> str:
         self.params.append(value)
         return "?"
 
@@ -41,6 +43,7 @@ class Expression(Fragment):
 class Column(Expression):
     name: str
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return _quote_identifier(self.name)
 
@@ -49,6 +52,7 @@ class Column(Expression):
 class Table(Expression):
     name: str
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return _quote_identifier(self.name)
 
@@ -58,6 +62,7 @@ class Param(Expression):
     name: str
     value: Any
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return context.add_param(self.name, self.value)
 

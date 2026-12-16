@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
+
+from typing_extensions import override
 
 from vw.internal.normalize import (
     normalize_arguments,
@@ -29,6 +30,8 @@ from vw.internal.validate import normalize_cast_type, normalize_function_name
 from vw.sqlite.core import Expression, _RenderContext, _require_expression
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from vw.sqlite.query import Query
 
 
@@ -42,6 +45,7 @@ class Eq(Expression):
         _require_expression(self.left, "Eq.left")
         _require_expression(self.right, "Eq.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -58,6 +62,7 @@ class Ne(Expression):
         _require_expression(self.left, "Ne.left")
         _require_expression(self.right, "Ne.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -74,6 +79,7 @@ class Lt(Expression):
         _require_expression(self.left, "Lt.left")
         _require_expression(self.right, "Lt.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -90,6 +96,7 @@ class Lte(Expression):
         _require_expression(self.left, "Lte.left")
         _require_expression(self.right, "Lte.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -106,6 +113,7 @@ class Gt(Expression):
         _require_expression(self.left, "Gt.left")
         _require_expression(self.right, "Gt.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -122,6 +130,7 @@ class Gte(Expression):
         _require_expression(self.left, "Gte.left")
         _require_expression(self.right, "Gte.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         right = render_operand(context, self.right, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -141,6 +150,7 @@ class Like(Expression):
         if self.escape is not None:
             _require_expression(self.escape, "Like escape")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
         pattern = render_operand(context, self.pattern, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -163,6 +173,7 @@ class Between(Expression):
         _require_expression(self.low, "Between low")
         _require_expression(self.high, "Between high")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
         low = render_operand(context, self.low, COMPARISON_PRECEDENCE, wrap_equal=True)
@@ -193,8 +204,9 @@ class In(Expression):
         if any(_is_query(value) for value in raw) and len(raw) != 1:
             raise ValueError("In subquery must be the only value")
         object.__setattr__(self, "left", left)
-        object.__setattr__(self, "values", cast(tuple[Expression, ...], raw))
+        object.__setattr__(self, "values", cast("tuple[Expression, ...]", raw))
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         left = render_operand(context, self.left, COMPARISON_PRECEDENCE, wrap_equal=True)
         if len(self.values) == 1 and _is_query(self.values[0]):
@@ -211,6 +223,7 @@ class IsNull(Expression):
     def __post_init__(self) -> None:
         _require_expression(self.expression, "IsNull expression")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
         return f"{expression} IS NULL"
@@ -224,6 +237,7 @@ class IsNotNull(Expression):
     def __post_init__(self) -> None:
         _require_expression(self.expression, "IsNotNull expression")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         expression = render_operand(context, self.expression, COMPARISON_PRECEDENCE, wrap_equal=True)
         return f"{expression} IS NOT NULL"
@@ -239,6 +253,7 @@ class Add(Expression):
         _require_expression(self.left, "Add.left")
         _require_expression(self.right, "Add.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return render_binary(
             context,
@@ -259,6 +274,7 @@ class Subtract(Expression):
         _require_expression(self.left, "Subtract.left")
         _require_expression(self.right, "Subtract.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return render_binary(
             context,
@@ -279,6 +295,7 @@ class Multiply(Expression):
         _require_expression(self.left, "Multiply.left")
         _require_expression(self.right, "Multiply.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return render_binary(
             context,
@@ -299,6 +316,7 @@ class Divide(Expression):
         _require_expression(self.left, "Divide.left")
         _require_expression(self.right, "Divide.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return render_binary(
             context,
@@ -319,6 +337,7 @@ class Modulo(Expression):
         _require_expression(self.left, "Modulo.left")
         _require_expression(self.right, "Modulo.right")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return render_binary(
             context,
@@ -350,6 +369,7 @@ class Raw(Expression):
         if not self.sql.strip():
             raise ValueError("Raw sql must not be empty")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return self.sql
 
@@ -371,8 +391,9 @@ class Function(Expression):
             require=_require_expression,
         )
         object.__setattr__(self, "name", validated_name)
-        object.__setattr__(self, "arguments", cast(tuple[Expression, ...], raw))
+        object.__setattr__(self, "arguments", cast("tuple[Expression, ...]", raw))
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         arguments = ", ".join(argument._render(context) for argument in self.arguments)
         return f"{self.name}({arguments})"
@@ -391,8 +412,9 @@ class And(Expression):
             fragment_type=Expression,
             require=_require_expression,
         )
-        object.__setattr__(self, "conditions", cast(tuple[Expression, ...], raw))
+        object.__setattr__(self, "conditions", cast("tuple[Expression, ...]", raw))
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return " AND ".join(render_boolean_operand(context, condition, AND_PRECEDENCE) for condition in self.conditions)
 
@@ -410,8 +432,9 @@ class Or(Expression):
             fragment_type=Expression,
             require=_require_expression,
         )
-        object.__setattr__(self, "conditions", cast(tuple[Expression, ...], raw))
+        object.__setattr__(self, "conditions", cast("tuple[Expression, ...]", raw))
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return " OR ".join(render_boolean_operand(context, condition, OR_PRECEDENCE) for condition in self.conditions)
 
@@ -424,6 +447,7 @@ class Not(Expression):
     def __post_init__(self) -> None:
         _require_expression(self.condition, "Not condition")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return render_not(context, self.condition)
 
@@ -436,6 +460,7 @@ class Exists(Expression):
     def __post_init__(self) -> None:
         _require_query(self.query, "Exists query")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"EXISTS {self.query._render(context)}"
 
@@ -488,7 +513,7 @@ class Case(Expression):
             else_type=Else,
             require=_require_case_branch,
         )
-        typed_branches = cast(tuple[When | Else, ...], raw)
+        typed_branches = cast("tuple[When | Else, ...]", raw)
         if not any(isinstance(branch, When) for branch in typed_branches):
             raise ValueError("Case requires at least one When branch")
         else_positions = [index for index, branch in enumerate(typed_branches) if isinstance(branch, Else)]
@@ -499,6 +524,7 @@ class Case(Expression):
         object.__setattr__(self, "operand", operand)
         object.__setattr__(self, "branches", typed_branches)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         parts = ["CASE"]
         if self.operand is not None:
@@ -518,6 +544,7 @@ class Cast(Expression):
         normalized = normalize_cast_type(self.type, dialect="SQLite")
         object.__setattr__(self, "type", normalized)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         expression = self.expression._render(context)
         return f"CAST({expression} AS {self.type})"

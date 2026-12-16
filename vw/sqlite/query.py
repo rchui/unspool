@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from typing_extensions import override
+
 from vw.sqlite.clauses import (
     As,
     DefaultValues,
@@ -50,6 +52,7 @@ class Query(Expression):
             _require_fragment(clause, "Query clause")
         object.__setattr__(self, "clauses", clauses)
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return f"({self._render_in_context(context)})"
 
@@ -123,7 +126,7 @@ def _plan_insert(clauses: tuple[Fragment, ...]) -> _InsertPlan:
     if selects:
         if values_clauses or defaults_clauses:
             raise ValueError("Insert cannot combine Select with Values or DefaultValues")
-        return _InsertPlan(into, with_clause, rest, "select", True)
+        return _InsertPlan(into, with_clause, rest, "select", with_before_insert=True)
 
     if values_clauses and defaults_clauses:
         raise ValueError("Insert accepts only one of Values or DefaultValues")
@@ -137,14 +140,14 @@ def _plan_insert(clauses: tuple[Fragment, ...]) -> _InsertPlan:
     if defaults_clauses:
         if into.columns:
             raise ValueError("DefaultValues cannot be combined with Into columns")
-        return _InsertPlan(into, with_clause, rest, "default", True)
+        return _InsertPlan(into, with_clause, rest, "default", with_before_insert=True)
 
     values_clause = values_clauses[0]
     if into.columns:
         rows = values_clause.rows
         if len(rows[0]) != len(into.columns):
             raise ValueError("Values row width must match Into column count")
-    return _InsertPlan(into, with_clause, rest, "values", True)
+    return _InsertPlan(into, with_clause, rest, "values", with_before_insert=True)
 
 
 @dataclass(frozen=True, init=False)
@@ -215,7 +218,7 @@ class Update:
                 returnings.append(clause)
             else:
                 raise ValueError(
-                    f"Update does not support {type(clause).__name__} clauses; Update requires exactly one Table target"
+                    f"Update does not support {type(clause).__name__} clauses; Update requires exactly one Table target",
                 )
         if not targets:
             raise ValueError("Update requires exactly one Table target")

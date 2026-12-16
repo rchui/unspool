@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal
 
+from typing_extensions import override
+
 
 @dataclass(frozen=True)
 class SQL:
@@ -56,6 +58,7 @@ class Column(Expression):
         if not isinstance(self.preserve_case, bool):
             raise TypeError("preserve_case must be a bool")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return _quote_identifier(self.name, preserve_case=self.preserve_case)
 
@@ -71,6 +74,7 @@ class Table(Expression):
         if not isinstance(self.preserve_case, bool):
             raise TypeError("preserve_case must be a bool")
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return _quote_identifier(self.name, preserve_case=self.preserve_case)
 
@@ -80,6 +84,7 @@ class Param(Expression):
     name: str
     value: Any
 
+    @override
     def _render(self, context: _RenderContext) -> str:
         return context.add_param(self.name, self.value)
 
