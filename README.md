@@ -47,9 +47,9 @@ assert positional.params == (True,)
 ```
 
 The same `paramstyle=` keyword is accepted by the `.render()` method on
-`Query`, `Insert`, and `Update`. Available styles are `QMARK` (`?`),
-`NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`), `PYFORMAT` (`%(name)s`),
-`DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`). Named styles return a
+`Query`, `Insert`, `Update`, and ClickHouse's `AlterTable`. Available styles
+are `QMARK` (`?`), `NUMERIC` (`:1`), `NAMED` (`:name`), `FORMAT` (`%s`),
+`PYFORMAT` (`%(name)s`), `DOLLAR_NUMERIC` (`$1`), and `DOLLAR_NAMED` (`$name`). Named styles return a
 `params` dict and reject duplicate names; positional styles return a `params`
 tuple in render order and treat names as labels only. The defaults are
 `PYFORMAT` for PostgreSQL, MySQL, Snowflake, and ClickHouse; `DOLLAR_NAMED`
@@ -60,14 +60,15 @@ names to uppercase before quoting by default; pass `preserve_case=True` to
 `Column`, `Table`, or `As` for quoted case-sensitive names.
 
 Queries also support `GroupBy`, `Having`, `With` CTEs, and the set operations
-`Union`, `UnionAll`, `Intersect`, and `Except`. A `Query` accepts at most one
-set operation so mixed operator precedence is always explicit: put the nested
-operation in the right-hand query and it will be parenthesized automatically.
-`OrderBy`, `Limit`, and `Offset` on the outer query apply to the compound
-result. A `With` clause accepts `(name, query)` pairs, an optional tuple of
-column names, or the positional shorthand `With("name", query)` and
-`With("name", query, columns)`. CTE names are deduplicated according to the
-dialect's identifier rules.
+`Union`, `UnionAll`, `Intersect`, and `Except` (Oracle provides `Minus`). A
+`Query` accepts at most one set operation so mixed operator precedence is
+always explicit: put the nested operation in the right-hand query and it will
+be parenthesized automatically. `OrderBy` and each dialect's pagination
+clauses—`Limit`/`Offset` (Oracle: `FetchFirst`/`Offset`; SQL Server:
+`FetchNext`/`Offset`)—on the outer query apply to the compound result. A `With`
+clause accepts `(name, query)` pairs, an optional tuple of column names, or the
+positional shorthand `With("name", query)` and `With("name", query, columns)`.
+CTE names are deduplicated according to the dialect's identifier rules.
 
 `Insert` is a top-level statement that composes clauses like `Query`. Use
 `Into` for the target table and columns, and `Values`, `DefaultValues`
@@ -111,8 +112,19 @@ assert statement.render().params == {"email": "a@example.com", "id": 1}
 `From` is supported for `UPDATE` in PostgreSQL, DuckDB, Snowflake, SQLite, and
 SQL Server, and is rejected in MySQL, Oracle, and ClickHouse. `Returning` is
 provided by PostgreSQL, DuckDB, and SQLite. Aliased update targets are rejected
-in SQL Server and ClickHouse. ClickHouse renders its mutation syntax
-(`ALTER TABLE ... UPDATE ... WHERE ...`) and requires `Where`.
+in SQL Server and ClickHouse. ClickHouse exposes its mutation syntax directly
+through `AlterTable` with `Update` assignments and a required `Where` clause:
+
+```python
+from vw.clickhouse import AlterTable, Column, Eq, Param, Table, Update, Where
+
+statement = AlterTable(
+    Table("users"),
+    Update(Column("email"), Param("email", "a@example.com")),
+    Where(Eq(Column("id"), Param("id", 1))),
+)
+assert statement.render().query == ("ALTER TABLE `users` UPDATE `email` = %(email)s WHERE `id` = %(id)s")
+```
 
 Expressions include `Case` with `When` and optional `Else` branches, an optional
 leading simple-CASE operand expression, plus `Cast` and `Exists`. A `Query` can be used directly as a
@@ -123,11 +135,17 @@ accepts validated SQL type syntax rather than bound parameter values.
 Dialect notes:
 
 - MySQL requires 8.0+ for CTEs and 8.0.31+ for `INTERSECT`/`EXCEPT`.
-- Oracle's `Except` renders `MINUS` for compatibility across Oracle releases.
+- Oracle provides `Minus` for its `MINUS` set operation and `FetchFirst` for
+  its `FETCH FIRST` row limit.
+- SQL Server provides `FetchNext` for its `FETCH NEXT` row limit and treats CTE
+  names case-insensitively for duplicate detection.
 - ClickHouse does not support CTE column lists; `With` rejects them rather
   than emitting invalid SQL. `INTERSECT`, `EXCEPT`, and `WITH RECURSIVE`
   require current ClickHouse releases.
-- SQL Server treats CTE names case-insensitively for duplicate detection.
+- Dialect-native renames are intentional in this pre-1.0 API: use Oracle
+  `Minus`/`FetchFirst` instead of `Except`/`Limit`, SQL Server `FetchNext`
+  instead of `Limit`, and ClickHouse `AlterTable` with `Update` assignments
+  instead of the former top-level `Update`/`Set` form.
 
 See [the design](docs/design.md) for the goals, rationale, and direction of the
 library.

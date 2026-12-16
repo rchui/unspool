@@ -19,7 +19,7 @@ from vw.clickhouse.clauses import (
     On,
     OrderBy,
     Select,
-    Set,
+    Update,
     Using,
     Values,
     Where,
@@ -86,8 +86,8 @@ class Query(Expression):
     def _render_in_context(self, context: _RenderContext) -> str:
         if any(isinstance(clause, (Into, Values)) for clause in self.clauses):
             raise ValueError("Into and Values must be used with an Insert statement")
-        if any(isinstance(clause, Set) for clause in self.clauses):
-            raise ValueError("Set must be used with an Update statement")
+        if any(isinstance(clause, Update) for clause in self.clauses):
+            raise ValueError("Update must be used with an AlterTable statement")
         selects = sum(isinstance(clause, Select) for clause in self.clauses)
         if selects != 1:
             raise ValueError("Query requires exactly one Select clause")
@@ -205,12 +205,14 @@ class Insert:
 
 
 @dataclass(frozen=True, init=False)
-class Update:
+class AlterTable:
+    """ClickHouse ``ALTER TABLE ... UPDATE ... WHERE ...`` mutation statement."""
+
     clauses: tuple[Fragment, ...]
 
     def __init__(self, *clauses: Fragment) -> None:
         for clause in clauses:
-            _require_fragment(clause, "Update clause")
+            _require_fragment(clause, "AlterTable clause")
         object.__setattr__(self, "clauses", clauses)
 
     @overload
@@ -231,49 +233,39 @@ class Update:
 
     def _render_in_context(self, context: _RenderContext) -> str:
         targets: list[Fragment] = []
-        sets: list[Set] = []
-        withs: list[With] = []
-        froms: list[From] = []
+        updates: list[Update] = []
         wheres: list[Where] = []
         for clause in self.clauses:
             if isinstance(clause, Table) or (isinstance(clause, As) and isinstance(clause.expression, Table)):
                 targets.append(clause)
-            elif isinstance(clause, Set):
-                sets.append(clause)
-            elif isinstance(clause, With):
-                withs.append(clause)
-            elif isinstance(clause, From):
-                froms.append(clause)
+            elif isinstance(clause, Update):
+                updates.append(clause)
             elif isinstance(clause, Where):
                 wheres.append(clause)
+            elif isinstance(clause, From):
+                raise ValueError("ClickHouse does not support From clauses in AlterTable statements")
+            elif isinstance(clause, With):
+                raise ValueError("ClickHouse does not support With clauses in AlterTable statements")
             else:
                 raise ValueError(
-                    f"Update does not support {type(clause).__name__} clauses; Update requires exactly one Table target",
+                    f"AlterTable does not support {type(clause).__name__} clauses; AlterTable requires exactly one Table target",
                 )
         if not targets:
-            raise ValueError("Update requires exactly one Table target")
+            raise ValueError("AlterTable requires exactly one Table target")
         if len(targets) > 1:
-            raise ValueError("Update allows at most one Table target")
+            raise ValueError("AlterTable allows at most one Table target")
         if isinstance(targets[0], As):
-            raise ValueError("ClickHouse Update does not support As aliased targets")
-        if not sets:
-            raise ValueError("Update requires exactly one Set clause")
-        if len(sets) > 1:
-            raise ValueError("Update allows at most one Set clause")
-        if len(withs) > 1:
-            raise ValueError("Update allows at most one With clause")
-        if len(froms) > 1:
-            raise ValueError("Update allows at most one From clause")
+            raise ValueError("ClickHouse AlterTable does not support As aliased targets")
+        if not updates:
+            raise ValueError("AlterTable requires exactly one Update clause")
+        if len(updates) > 1:
+            raise ValueError("AlterTable allows at most one Update clause")
         if len(wheres) > 1:
-            raise ValueError("Update allows at most one Where clause")
-        if froms:
-            raise ValueError("ClickHouse does not support From clauses in Update statements")
-        if withs:
-            raise ValueError("ClickHouse does not support With clauses in Update statements")
+            raise ValueError("AlterTable allows at most one Where clause")
         if not wheres:
-            raise ValueError("ClickHouse Update requires Where")
+            raise ValueError("ClickHouse AlterTable requires Where")
         target_sql = targets[0]._render(context)
-        assignments = sets[0]._render_assignments(context)
+        assignments = updates[0]._render_assignments(context)
         return f"ALTER TABLE {target_sql} UPDATE {assignments} {wheres[0]._render(context)}"
 
 
@@ -285,31 +277,31 @@ def _clause_order(clause: Fragment) -> int:
 
 
 @overload
-def render(statement: Query | Insert | Update) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | AlterTable) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Update, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
+def render(statement: Query | Insert | AlterTable, *, paramstyle: NamedParamStyle) -> SQL[dict[str, Any]]: ...
 
 
 @overload
-def render(statement: Query | Insert | Update, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
+def render(statement: Query | Insert | AlterTable, *, paramstyle: PositionalParamStyle) -> SQL[tuple[Any, ...]]: ...
 
 
 @overload
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | AlterTable,
     *,
     paramstyle: ParamStyle,
 ) -> SQL[dict[str, Any] | tuple[Any, ...]]: ...
 
 
 def render(
-    statement: Query | Insert | Update,
+    statement: Query | Insert | AlterTable,
     *,
     paramstyle: ParamStyle = DEFAULT_PARAMSTYLE,
 ) -> SQL[Any]:
     """Render a complete statement with the requested parameter style."""
-    if not isinstance(statement, (Query, Insert, Update)):
-        raise TypeError("render requires a ClickHouse Query, Insert, or Update")
+    if not isinstance(statement, (Query, Insert, AlterTable)):
+        raise TypeError("render requires a ClickHouse Query, Insert, or AlterTable")
     return statement.render(paramstyle=paramstyle)

@@ -121,10 +121,16 @@ class Set(Fragment):
     assignments: tuple[tuple[Column, Expression], ...]
 
     def __init__(self, *items: object, assignments: object | None = None) -> None:
+        if assignments is not None:
+            if items:
+                raise TypeError("Set accepts assignments either positionally or by keyword, not both")
+            source: object = assignments
+        else:
+            source = items
         normalized = normalize_assignments(
-            items,
-            assignments,
+            source,
             dialect="Oracle",
+            name="Set",
             column_type=Column,
             require_expression=_require_expression,
             name_key=lambda column: column.name.upper() if not column.preserve_case else column.name,
@@ -166,7 +172,7 @@ class As(Fragment):
                 Asc,
                 Desc,
                 OrderBy,
-                Limit,
+                FetchFirst,
                 Offset,
                 Join,
                 With,
@@ -451,7 +457,7 @@ def _require_using_column(column: object, location: str) -> None:
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Using, Into, Values, Set),
+        (Distinct, Select, From, Where, Asc, Desc, OrderBy, FetchFirst, Offset, Join, On, Using, Into, Values, Set),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 
@@ -554,7 +560,7 @@ class Intersect(_SetOperation):
     __operator__: ClassVar[str] = "INTERSECT"
 
 
-class Except(_SetOperation):
+class Minus(_SetOperation):
     __operator__: ClassVar[str] = "MINUS"
 
 
@@ -657,13 +663,13 @@ class OrderBy(Fragment):
 
 
 @dataclass(frozen=True)
-class Limit(Fragment):
-    """Row limit using a non-negative integer literal or a bound Param."""
+class FetchFirst(Fragment):
+    """Oracle FETCH FIRST row limit using a non-negative integer literal or a bound Param."""
 
     count: int | Param
 
     def __post_init__(self) -> None:
-        validate_count(self.count, name="Limit", param_type=Param)
+        validate_count(self.count, name="FetchFirst", param_type=Param)
 
     @override
     def _render(self, context: _RenderContext) -> str:

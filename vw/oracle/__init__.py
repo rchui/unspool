@@ -5,7 +5,7 @@ from vw.oracle.clauses import Asc as Asc
 from vw.oracle.clauses import CrossJoin as CrossJoin
 from vw.oracle.clauses import Desc as Desc
 from vw.oracle.clauses import Distinct as Distinct
-from vw.oracle.clauses import Except as Except
+from vw.oracle.clauses import FetchFirst as FetchFirst
 from vw.oracle.clauses import From as From
 from vw.oracle.clauses import FullJoin as FullJoin
 from vw.oracle.clauses import GroupBy as GroupBy
@@ -15,7 +15,7 @@ from vw.oracle.clauses import Intersect as Intersect
 from vw.oracle.clauses import Into as Into
 from vw.oracle.clauses import Join as Join
 from vw.oracle.clauses import LeftJoin as LeftJoin
-from vw.oracle.clauses import Limit as Limit
+from vw.oracle.clauses import Minus as Minus
 from vw.oracle.clauses import NaturalFullJoin as NaturalFullJoin
 from vw.oracle.clauses import NaturalInnerJoin as NaturalInnerJoin
 from vw.oracle.clauses import NaturalJoin as NaturalJoin

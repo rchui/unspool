@@ -53,7 +53,7 @@ def describe_query() -> None:
     def it_orders_distinct_ordering_limit_and_offset_clauses() -> None:
         query = vw.Query(
             vw.Offset(20),
-            vw.Limit(10),
+            vw.FetchNext(10),
             vw.OrderBy(vw.Desc(vw.Column("created_at"))),
             vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
             vw.From(vw.Table("users")),

@@ -62,12 +62,12 @@ def describe_order_by() -> None:
             vw.Desc(cast("vw.Expression", other.Column("id")))
 
 
-def describe_limit() -> None:
-    def it_renders_literal_and_bound_limits() -> None:
+def describe_fetch_next() -> None:
+    def it_renders_literal_and_bound_fetch_next() -> None:
         literal = vw.Query(
             vw.Select(vw.Column("id")),
             vw.OrderBy(vw.Column("id")),
-            vw.Limit(10),
+            vw.FetchNext(10),
         ).render()
         assert literal.query == "SELECT [id] ORDER BY [id] OFFSET 0 ROWS FETCH NEXT 10 ROWS ONLY"
         assert literal.params == ()
@@ -75,33 +75,33 @@ def describe_limit() -> None:
         bound = vw.Query(
             vw.Select(vw.Column("id")),
             vw.OrderBy(vw.Column("id")),
-            vw.Limit(vw.Param("limit", 10)),
+            vw.FetchNext(vw.Param("limit", 10)),
         ).render()
         assert bound.query == "SELECT [id] ORDER BY [id] OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY"
         assert bound.params == (10,)
 
     def it_requires_order_by_when_pagination_is_present() -> None:
         with pytest.raises(ValueError, match="requires OrderBy"):
-            vw.Query(vw.Select(vw.Column("id")), vw.Limit(10)).render()
+            vw.Query(vw.Select(vw.Column("id")), vw.FetchNext(10)).render()
         with pytest.raises(ValueError, match="requires OrderBy"):
             vw.Query(vw.Select(vw.Column("id")), vw.Offset(10)).render()
 
-    def it_rejects_duplicate_limit_clauses() -> None:
-        query = vw.Query(vw.Select(vw.Column("id")), vw.Limit(1), vw.Limit(2))
+    def it_rejects_duplicate_fetch_next_clauses() -> None:
+        query = vw.Query(vw.Select(vw.Column("id")), vw.FetchNext(1), vw.FetchNext(2))
 
-        with pytest.raises(ValueError, match="at most one Limit"):
+        with pytest.raises(ValueError, match="at most one FetchNext"):
             query.render()
 
-    def it_validates_limit_counts() -> None:
+    def it_validates_fetch_next_counts() -> None:
         with pytest.raises(ValueError, match="non-negative"):
-            vw.Limit(-1)
+            vw.FetchNext(-1)
         for value in (True, 1.5, "10", None, vw.Column("n")):
             with pytest.raises(TypeError, match="non-negative integer or Param"):
-                vw.Limit(cast("vw.Param", value))
+                vw.FetchNext(cast("vw.Param", value))
 
     def it_rejects_foreign_parameters() -> None:
         with pytest.raises(TypeError):
-            vw.Limit(cast("vw.Param", other.Param("limit", 1)))
+            vw.FetchNext(cast("vw.Param", other.Param("limit", 1)))
 
 
 def describe_offset() -> None:
@@ -109,7 +109,7 @@ def describe_offset() -> None:
         literal = vw.Query(
             vw.Select(vw.Column("id")),
             vw.OrderBy(vw.Column("id")),
-            vw.Limit(10),
+            vw.FetchNext(10),
             vw.Offset(20),
         ).render()
         assert literal.query == "SELECT [id] ORDER BY [id] OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY"
@@ -117,13 +117,13 @@ def describe_offset() -> None:
         bound = vw.Query(
             vw.Select(vw.Column("id")),
             vw.OrderBy(vw.Column("id")),
-            vw.Limit(vw.Param("limit", 10)),
+            vw.FetchNext(vw.Param("limit", 10)),
             vw.Offset(vw.Param("offset", 20)),
         ).render()
         assert bound.query == "SELECT [id] ORDER BY [id] OFFSET ? ROWS FETCH NEXT ? ROWS ONLY"
         assert bound.params == (20, 10)
 
-    def it_renders_offset_without_limit() -> None:
+    def it_renders_offset_without_fetch_next() -> None:
         result = vw.Query(
             vw.Select(vw.Column("id")),
             vw.OrderBy(vw.Column("id")),
@@ -133,7 +133,7 @@ def describe_offset() -> None:
         assert result.query == "SELECT [id] ORDER BY [id] OFFSET 5 ROWS"
 
     def it_rejects_duplicate_offset_clauses() -> None:
-        query = vw.Query(vw.Select(vw.Column("id")), vw.Limit(1), vw.Offset(1), vw.Offset(2))
+        query = vw.Query(vw.Select(vw.Column("id")), vw.FetchNext(1), vw.Offset(1), vw.Offset(2))
 
         with pytest.raises(ValueError, match="at most one Offset"):
             query.render()
@@ -315,7 +315,7 @@ def describe_set_operations() -> None:
                 operation(right),
                 vw.From(vw.Table("active")),
                 vw.Select(vw.Column("id")),
-                vw.Limit(5),
+                vw.FetchNext(5),
             ).render()
             assert result.query == (
                 f"SELECT [id] FROM [active] {keyword} "
@@ -354,7 +354,7 @@ def describe_set_operations() -> None:
             vw.Select(vw.Column("id")),
             vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
             vw.OrderBy(vw.Column("id")),
-            vw.Limit(2),
+            vw.FetchNext(2),
         )
         result = vw.Query(
             vw.Select(vw.Column("id")),

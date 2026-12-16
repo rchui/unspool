@@ -129,11 +129,18 @@ def describe_cross_dialect_parameter_style_parity() -> None:
             assert inserted.query == insert_sql
             assert inserted.params == (1,)
 
-            update = module.Update(
-                module.Table("t"),
-                module.Set(module.Column("v"), module.Param("v", 1)),
-                module.Where(module.Eq(module.Column("id"), module.Param("id", 2))),
-            )
+            if module is vw.clickhouse:
+                update = module.AlterTable(
+                    module.Table("t"),
+                    module.Update(module.Column("v"), module.Param("v", 1)),
+                    module.Where(module.Eq(module.Column("id"), module.Param("id", 2))),
+                )
+            else:
+                update = module.Update(
+                    module.Table("t"),
+                    module.Set(module.Column("v"), module.Param("v", 1)),
+                    module.Where(module.Eq(module.Column("id"), module.Param("id", 2))),
+                )
             updated = update.render(paramstyle=ParamStyle.NAMED)
             assert updated.query == update_sql
             assert updated.params == {"v": 1, "id": 2}

@@ -26,9 +26,9 @@ from vw.clickhouse.clauses import On as On
 from vw.clickhouse.clauses import OrderBy as OrderBy
 from vw.clickhouse.clauses import RightJoin as RightJoin
 from vw.clickhouse.clauses import Select as Select
-from vw.clickhouse.clauses import Set as Set
 from vw.clickhouse.clauses import Union as Union
 from vw.clickhouse.clauses import UnionAll as UnionAll
+from vw.clickhouse.clauses import Update as Update
 from vw.clickhouse.clauses import Using as Using
 from vw.clickhouse.clauses import Values as Values
 from vw.clickhouse.clauses import Where as Where
@@ -65,8 +65,8 @@ from vw.clickhouse.expressions import Or as Or
 from vw.clickhouse.expressions import Raw as Raw
 from vw.clickhouse.expressions import Subtract as Subtract
 from vw.clickhouse.expressions import When as When
+from vw.clickhouse.query import AlterTable as AlterTable
 from vw.clickhouse.query import Insert as Insert
 from vw.clickhouse.query import Query as Query
-from vw.clickhouse.query import Update as Update
 from vw.clickhouse.query import render as render
 from vw.paramstyle import ParamStyle as ParamStyle

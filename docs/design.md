@@ -21,6 +21,9 @@ dialect through a shared, normalized query representation.
 
 This keeps dialect-specific capabilities visible, avoids losing syntax during
 translation, and lets users rely on database-specific features when needed.
+Dialects tailor their public fragment names to their own syntax instead of
+forcing one spelling across dialects: Oracle exposes `FetchFirst` and `Minus`,
+SQL Server exposes `FetchNext`, and ClickHouse exposes `AlterTable` mutations.
 Shared code is appropriate for mechanics that truly match across dialects;
 syntax nodes should remain dialect-specific when their meaning or rendering
 differs. Shared internals live under `vw/internal/` and are limited to
@@ -88,8 +91,9 @@ separate mode and is not mixed with `%(name)s`.
 Pagination also follows each dialect: MySQL and SQLite require a `Limit` with
 `Offset`, while ClickHouse also accepts a standalone `Offset` (which should be
 paired with `OrderBy` when a deterministic row order matters); SQL Server
-requires `OrderBy` and renders `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`;
-Oracle renders `OFFSET ... ROWS` and `FETCH FIRST ... ROWS ONLY` clauses.
+provides `Offset` and `FetchNext` and requires `OrderBy` for
+`OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`; Oracle provides `Offset` and
+`FetchFirst` for `OFFSET ... ROWS` and `FETCH FIRST ... ROWS ONLY`.
 SQL Server's `OFFSET`/`FETCH` requires SQL Server 2012+, Oracle pagination
 requires Oracle 12.1+, and SQLite `RightJoin`/`FullJoin` require SQLite >= 3.39.
 
@@ -103,9 +107,10 @@ Connector/Python](https://dev.mysql.com/doc/connector-python/en/connector-python
 [Oracle](https://python-oracledb.readthedocs.io/en/latest/user_guide/bind.html), and
 [ClickHouse](https://clickhouse-driver.readthedocs.io/en/latest/quickstart.html#parameters-binding).
 
-The same model covers `INSERT` and `UPDATE` and should grow to cover other SQL
-statement families, including `DELETE` and `CREATE`, using components that
-correspond to their dialect syntax. Dialects can add or omit constructs according to their SQL
+The same model covers `INSERT` and `UPDATE` (including ClickHouse `AlterTable`
+mutations) and should grow to cover other SQL statement families, including
+`DELETE` and `CREATE`, using components that correspond to their dialect
+syntax. Dialects can add or omit constructs according to their SQL
 support. The core package has no database driver dependencies; applications
 choose and install their own drivers, and the public APIs remain separated by
 dialect module/package. If a driver- or library-specific integration is added

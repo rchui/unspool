@@ -115,14 +115,24 @@ class Values(Fragment):
 
 
 @dataclass(frozen=True, init=False)
-class Set(Fragment):
+class Update(Fragment):
     assignments: tuple[tuple[Column, Expression], ...]
 
     def __init__(self, *items: object, assignments: object | None = None) -> None:
+        if items and (isinstance(items[0], (Table, As)) or type(items[0]).__name__ == "Table"):
+            raise TypeError(
+                "ClickHouse Update is now an assignment clause; use AlterTable(Table(...), Update(...), Where(...))",
+            )
+        if assignments is not None:
+            if items:
+                raise TypeError("Update accepts assignments either positionally or by keyword, not both")
+            source: object = assignments
+        else:
+            source = items
         normalized = normalize_assignments(
-            items,
-            assignments,
+            source,
             dialect="ClickHouse",
+            name="Update",
             column_type=Column,
             require_expression=_require_expression,
         )
@@ -133,7 +143,7 @@ class Set(Fragment):
 
     @override
     def _render(self, context: _RenderContext) -> str:
-        return "SET " + self._render_assignments(context)
+        return "UPDATE " + self._render_assignments(context)
 
 
 @dataclass(frozen=True)
@@ -150,7 +160,7 @@ class As(Fragment):
             (
                 Into,
                 Values,
-                Set,
+                Update,
                 Distinct,
                 Select,
                 From,
@@ -439,7 +449,7 @@ def _require_using_column(column: object, location: str) -> None:
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Using, Into, Values, Set),
+        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Using, Into, Values, Update),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 

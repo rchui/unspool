@@ -38,8 +38,10 @@ from the caller and must not import a dialect package. See
 ## Cross-dialect parallelism
 
 The eight packages are deliberately near-copies whose shared files stay
-structurally parallel. The meaningful deltas are identifier quoting, parameter
-placeholder/dedup behavior, identifier case handling, capability gates, and
+structurally parallel, but public syntax names should match the dialect rather
+than contort another dialect's keywords into a shared spelling. The meaningful
+deltas are identifier quoting, parameter placeholder/dedup behavior, identifier
+case handling, capability gates, dialect-native syntax names, and
 pagination/statement syntax. Statement roots differ mainly in which clauses they
 accept and how they render them.
 

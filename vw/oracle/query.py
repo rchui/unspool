@@ -9,12 +9,12 @@ from typing_extensions import override
 
 from vw.oracle.clauses import (
     As,
+    FetchFirst,
     From,
     GroupBy,
     Having,
     Into,
     Join,
-    Limit,
     Offset,
     On,
     OrderBy,
@@ -50,7 +50,7 @@ _CLAUSE_ORDER = (
     _SetOperation,
     OrderBy,
     Offset,
-    Limit,
+    FetchFirst,
 )
 
 
@@ -108,7 +108,7 @@ class Query(Expression):
         return " ".join(clause._render(context) for _, clause in indexed)
 
     def _needs_parentheses_in_set_operation(self) -> bool:
-        return any(isinstance(clause, (With, _SetOperation, OrderBy, Limit, Offset)) for clause in self.clauses)
+        return any(isinstance(clause, (With, _SetOperation, OrderBy, FetchFirst, Offset)) for clause in self.clauses)
 
 
 @dataclass(frozen=True)

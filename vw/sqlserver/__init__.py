@@ -8,6 +8,7 @@ from vw.sqlserver.clauses import DefaultValues as DefaultValues
 from vw.sqlserver.clauses import Desc as Desc
 from vw.sqlserver.clauses import Distinct as Distinct
 from vw.sqlserver.clauses import Except as Except
+from vw.sqlserver.clauses import FetchNext as FetchNext
 from vw.sqlserver.clauses import From as From
 from vw.sqlserver.clauses import FullJoin as FullJoin
 from vw.sqlserver.clauses import GroupBy as GroupBy
@@ -17,7 +18,6 @@ from vw.sqlserver.clauses import Intersect as Intersect
 from vw.sqlserver.clauses import Into as Into
 from vw.sqlserver.clauses import Join as Join
 from vw.sqlserver.clauses import LeftJoin as LeftJoin
-from vw.sqlserver.clauses import Limit as Limit
 from vw.sqlserver.clauses import Offset as Offset
 from vw.sqlserver.clauses import On as On
 from vw.sqlserver.clauses import OrderBy as OrderBy
