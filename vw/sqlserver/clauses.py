@@ -125,10 +125,16 @@ class Set(Fragment):
     assignments: tuple[tuple[Column, Expression], ...]
 
     def __init__(self, *items: object, assignments: object | None = None) -> None:
+        if assignments is not None:
+            if items:
+                raise TypeError("Set accepts assignments either positionally or by keyword, not both")
+            source: object = assignments
+        else:
+            source = items
         normalized = normalize_assignments(
-            items,
-            assignments,
+            source,
             dialect="SQL Server",
+            name="Set",
             column_type=Column,
             require_expression=_require_expression,
             name_key=lambda column: column.name.casefold(),
@@ -168,7 +174,7 @@ class As(Fragment):
                 Asc,
                 Desc,
                 OrderBy,
-                Limit,
+                FetchNext,
                 Offset,
                 Join,
                 With,
@@ -310,7 +316,23 @@ class CrossJoin(Join):
 def _require_source(fragment: object, location: str) -> None:
     if isinstance(
         fragment,
-        (Distinct, Select, From, Where, Asc, Desc, OrderBy, Limit, Offset, Join, On, Into, Values, DefaultValues, Set),
+        (
+            Distinct,
+            Select,
+            From,
+            Where,
+            Asc,
+            Desc,
+            OrderBy,
+            FetchNext,
+            Offset,
+            Join,
+            On,
+            Into,
+            Values,
+            DefaultValues,
+            Set,
+        ),
     ):
         raise ValueError(f"{location} must be a table or alias expression")
 
@@ -515,13 +537,13 @@ class OrderBy(Fragment):
 
 
 @dataclass(frozen=True)
-class Limit(Fragment):
-    """Pagination limit using a non-negative integer literal or a bound Param."""
+class FetchNext(Fragment):
+    """SQL Server FETCH NEXT pagination clause using a non-negative integer literal or a bound Param."""
 
     count: int | Param
 
     def __post_init__(self) -> None:
-        validate_count(self.count, name="Limit", param_type=Param)
+        validate_count(self.count, name="FetchNext", param_type=Param)
 
     @override
     def _render(self, context: _RenderContext) -> str:

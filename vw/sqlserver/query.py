@@ -10,12 +10,12 @@ from typing_extensions import override
 from vw.sqlserver.clauses import (
     As,
     DefaultValues,
+    FetchNext,
     From,
     GroupBy,
     Having,
     Into,
     Join,
-    Limit,
     Offset,
     On,
     OrderBy,
@@ -49,7 +49,7 @@ _CLAUSE_ORDER = (
     Having,
     _SetOperation,
     OrderBy,
-    Limit,
+    FetchNext,
     Offset,
 )
 
@@ -103,19 +103,19 @@ class Query(Expression):
         if any(isinstance(clause, On) for clause in self.clauses):
             raise ValueError("On must be used inside a Join clause")
         offset_clause: Offset | None = None
-        limit_clause: Limit | None = None
+        limit_clause: FetchNext | None = None
         has_order_by = False
         for clause in self.clauses:
             if isinstance(clause, Offset):
                 offset_clause = clause
-            elif isinstance(clause, Limit):
+            elif isinstance(clause, FetchNext):
                 limit_clause = clause
             elif isinstance(clause, OrderBy):
                 has_order_by = True
         if (limit_clause is not None or offset_clause is not None) and not has_order_by:
-            raise ValueError("SQL Server Limit/Offset requires OrderBy")
+            raise ValueError("SQL Server FetchNext/Offset requires OrderBy")
         indexed = sorted(enumerate(self.clauses), key=lambda item: (_clause_order(item[1]), item[0]))
-        rendered = [clause._render(context) for _, clause in indexed if not isinstance(clause, (Limit, Offset))]
+        rendered = [clause._render(context) for _, clause in indexed if not isinstance(clause, (FetchNext, Offset))]
         if offset_clause is not None:
             rendered.append(offset_clause._render(context))
         elif limit_clause is not None:
@@ -125,7 +125,7 @@ class Query(Expression):
         return " ".join(rendered)
 
     def _needs_parentheses_in_set_operation(self) -> bool:
-        return any(isinstance(clause, (With, _SetOperation, OrderBy, Limit, Offset)) for clause in self.clauses)
+        return any(isinstance(clause, (With, _SetOperation, OrderBy, FetchNext, Offset)) for clause in self.clauses)
 
 
 @dataclass(frozen=True)

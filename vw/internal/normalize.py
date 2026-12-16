@@ -174,65 +174,58 @@ def normalize_value_rows(
 
 
 def normalize_assignments(
-    items: tuple[object, ...],
-    keyword_assignments: object | None,
+    source: object,
     *,
     dialect: str,
+    name: str,
     column_type: type[Any],
     require_expression: Callable[[object, str], None],
     name_key: Callable[[Any], str] | None = None,
 ) -> tuple[tuple[Any, Any], ...]:
-    if keyword_assignments is not None:
-        if items:
-            raise TypeError("Set accepts assignments either positionally or by keyword, not both")
-        source: object = keyword_assignments
-    else:
-        source = items
-
     if isinstance(source, (str, bytes)):
-        raise TypeError("Set assignments must be ordered (Column, expression) pairs")
+        raise TypeError(f"{name} assignments must be ordered (Column, expression) pairs")
     if isinstance(source, (Mapping, AbstractSet)):
-        raise TypeError("Set assignments must be ordered; mapping and set inputs are not supported")
+        raise TypeError(f"{name} assignments must be ordered; mapping and set inputs are not supported")
     if not isinstance(source, Iterable):
-        raise TypeError("Set assignments must be ordered (Column, expression) pairs")
-    _require_ordered(source, name="Set assignments")
+        raise TypeError(f"{name} assignments must be ordered (Column, expression) pairs")
+    _require_ordered(source, name=f"{name} assignments")
     raw_source = tuple(source)
     if len(raw_source) == 1 and isinstance(raw_source[0], Iterable) and not isinstance(raw_source[0], (str, bytes)):
-        _require_ordered(raw_source[0], name="Set assignments")
+        _require_ordered(raw_source[0], name=f"{name} assignments")
         raw_source = tuple(raw_source[0])
     if not raw_source:
-        raise ValueError("Set requires at least one assignment")
+        raise ValueError(f"{name} requires at least one assignment")
 
     if all(isinstance(item, (tuple, list)) for item in raw_source):
         candidates: tuple[object, ...] = raw_source
     elif isinstance(raw_source[0], column_type):
         if len(raw_source) % 2 != 0:
-            raise TypeError("Set requires column and expression pairs")
+            raise TypeError(f"{name} requires column and expression pairs")
         candidates = tuple((raw_source[index], raw_source[index + 1]) for index in range(0, len(raw_source), 2))
     elif len(raw_source) == 2:
         candidates = (raw_source,)
     elif len(raw_source) % 2 == 0:
         candidates = tuple((raw_source[index], raw_source[index + 1]) for index in range(0, len(raw_source), 2))
     else:
-        raise TypeError("Set requires column and expression pairs")
+        raise TypeError(f"{name} requires column and expression pairs")
 
     normalized: list[tuple[Any, Any]] = []
     seen: set[str] = set()
     for candidate in candidates:
         if isinstance(candidate, (str, bytes, Mapping, AbstractSet)) or not isinstance(candidate, Iterable):
-            raise TypeError("Each Set assignment must be a (Column, expression) pair")
+            raise TypeError(f"Each {name} assignment must be a (Column, expression) pair")
         pair = tuple(candidate)
         if len(pair) != 2:
-            raise ValueError("Each Set assignment must contain a column and an expression")
+            raise ValueError(f"Each {name} assignment must contain a column and an expression")
         column, value = pair
         if not isinstance(column, column_type):
-            raise TypeError(f"Set column must be a {dialect} Column fragment")
+            raise TypeError(f"{name} column must be a {dialect} Column fragment")
         if "." in column.name:
-            raise ValueError(f"Set column must be unqualified: {column.name}")
-        require_expression(value, "Set value")
+            raise ValueError(f"{name} column must be unqualified: {column.name}")
+        require_expression(value, f"{name} value")
         key = name_key(column) if name_key is not None else column.name
         if key in seen:
-            raise ValueError(f"Duplicate Set column: {column.name}")
+            raise ValueError(f"Duplicate {name} column: {column.name}")
         seen.add(key)
         normalized.append((column, value))
     return tuple(normalized)

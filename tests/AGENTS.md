@@ -15,4 +15,6 @@ Keep dialect-specific fragment coverage in that dialect's test directory.
   type and message where validation is the behavior under test.
 - Dialect directories are near-copies; a shared behavior change usually needs
   the same test added to all eight directories, with dialect-specific expected
-  SQL/params and capability-gate assertions.
+  SQL/params and capability-gate assertions. Use each dialect's native fragment
+  names where its syntax differs (for example `FetchFirst`, `FetchNext`, or
+  `Minus`) instead of forcing a shared spelling.

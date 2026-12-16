@@ -127,10 +127,16 @@ class Set(Fragment):
     assignments: tuple[tuple[Column, Expression], ...]
 
     def __init__(self, *items: object, assignments: object | None = None) -> None:
+        if assignments is not None:
+            if items:
+                raise TypeError("Set accepts assignments either positionally or by keyword, not both")
+            source: object = assignments
+        else:
+            source = items
         normalized = normalize_assignments(
-            items,
-            assignments,
+            source,
             dialect="DuckDB",
+            name="Set",
             column_type=Column,
             require_expression=_require_expression,
         )

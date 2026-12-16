@@ -62,54 +62,54 @@ def describe_order_by() -> None:
             vw.Desc(cast("vw.Expression", other.Column("id")))
 
 
-def describe_limit() -> None:
-    def it_renders_literal_and_bound_limits() -> None:
-        literal = vw.Query(vw.Select(vw.Column("id")), vw.Limit(10)).render()
+def describe_fetch_first() -> None:
+    def it_renders_literal_and_bound_fetch_first() -> None:
+        literal = vw.Query(vw.Select(vw.Column("id")), vw.FetchFirst(10)).render()
         assert literal.query == 'SELECT "ID" FETCH FIRST 10 ROWS ONLY'
         assert literal.params == {}
 
-        bound = vw.Query(vw.Select(vw.Column("id")), vw.Limit(vw.Param("limit", 10))).render()
+        bound = vw.Query(vw.Select(vw.Column("id")), vw.FetchFirst(vw.Param("limit", 10))).render()
         assert bound.query == 'SELECT "ID" FETCH FIRST :limit ROWS ONLY'
         assert bound.params == {"limit": 10}
 
-    def it_rejects_duplicate_limit_clauses() -> None:
-        query = vw.Query(vw.Select(vw.Column("id")), vw.Limit(1), vw.Limit(2))
+    def it_rejects_duplicate_fetch_first_clauses() -> None:
+        query = vw.Query(vw.Select(vw.Column("id")), vw.FetchFirst(1), vw.FetchFirst(2))
 
-        with pytest.raises(ValueError, match="at most one Limit"):
+        with pytest.raises(ValueError, match="at most one FetchFirst"):
             query.render()
 
-    def it_validates_limit_counts() -> None:
+    def it_validates_fetch_first_counts() -> None:
         with pytest.raises(ValueError, match="non-negative"):
-            vw.Limit(-1)
+            vw.FetchFirst(-1)
         for value in (True, 1.5, "10", None, vw.Column("n")):
             with pytest.raises(TypeError, match="non-negative integer or Param"):
-                vw.Limit(cast("vw.Param", value))
+                vw.FetchFirst(cast("vw.Param", value))
 
     def it_rejects_foreign_parameters() -> None:
         with pytest.raises(TypeError):
-            vw.Limit(cast("vw.Param", other.Param("limit", 1)))
+            vw.FetchFirst(cast("vw.Param", other.Param("limit", 1)))
 
 
 def describe_offset() -> None:
     def it_renders_literal_and_bound_offsets() -> None:
-        literal = vw.Query(vw.Select(vw.Column("id")), vw.Limit(10), vw.Offset(20)).render()
+        literal = vw.Query(vw.Select(vw.Column("id")), vw.FetchFirst(10), vw.Offset(20)).render()
         assert literal.query == 'SELECT "ID" OFFSET 20 ROWS FETCH FIRST 10 ROWS ONLY'
 
         bound = vw.Query(
             vw.Select(vw.Column("id")),
-            vw.Limit(vw.Param("limit", 10)),
+            vw.FetchFirst(vw.Param("limit", 10)),
             vw.Offset(vw.Param("offset", 20)),
         ).render()
         assert bound.query == 'SELECT "ID" OFFSET :offset ROWS FETCH FIRST :limit ROWS ONLY'
         assert bound.params == {"limit": 10, "offset": 20}
 
-    def it_allows_offset_without_limit() -> None:
+    def it_allows_offset_without_fetch_first() -> None:
         result = vw.Query(vw.Select(vw.Column("id")), vw.Offset(5)).render()
 
         assert result.query == 'SELECT "ID" OFFSET 5 ROWS'
 
     def it_rejects_duplicate_offset_clauses() -> None:
-        query = vw.Query(vw.Select(vw.Column("id")), vw.Limit(1), vw.Offset(1), vw.Offset(2))
+        query = vw.Query(vw.Select(vw.Column("id")), vw.FetchFirst(1), vw.Offset(1), vw.Offset(2))
 
         with pytest.raises(ValueError, match="at most one Offset"):
             query.render()
@@ -295,14 +295,14 @@ def describe_set_operations() -> None:
             (vw.Union, "UNION"),
             (vw.UnionAll, "UNION ALL"),
             (vw.Intersect, "INTERSECT"),
-            (vw.Except, "MINUS"),
+            (vw.Minus, "MINUS"),
         ):
             result = vw.Query(
                 vw.OrderBy(vw.Column("id")),
                 operation(right),
                 vw.From(vw.Table("active")),
                 vw.Select(vw.Column("id")),
-                vw.Limit(5),
+                vw.FetchFirst(5),
             ).render()
             assert result.query == (
                 f'SELECT "ID" FROM "ACTIVE" {keyword} SELECT "ID" FROM "ARCHIVED" ORDER BY "ID" FETCH FIRST 5 ROWS ONLY'
@@ -339,7 +339,7 @@ def describe_set_operations() -> None:
             vw.Select(vw.Column("id")),
             vw.Where(vw.Eq(vw.Column("active"), vw.Param("active", True))),
             vw.OrderBy(vw.Column("id")),
-            vw.Limit(2),
+            vw.FetchFirst(2),
         )
         result = vw.Query(
             vw.Select(vw.Column("id")),
@@ -356,7 +356,7 @@ def describe_set_operations() -> None:
 
     def it_rejects_foreign_queries() -> None:
         foreign = cast("vw.Query", other.Query(other.Select(other.Column("id"))))
-        for operation in (vw.Union, vw.UnionAll, vw.Intersect, vw.Except):
+        for operation in (vw.Union, vw.UnionAll, vw.Intersect, vw.Minus):
             with pytest.raises(TypeError, match="Oracle Query"):
                 operation(foreign)
 
