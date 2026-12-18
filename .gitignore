@@ -1,0 +1,22 @@
+# Generic
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+*.egg-info/
+*.egg
+.venv/
+venv/
+.env
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+htmlcov/

@@ -1,0 +1,17 @@
+[tools]
+python = "3.10"
+
+[tasks.default]
+depends = ["check"]
+
+[tasks.lint]
+run = "uv run ruff check ."
+
+[tasks.format]
+run = "uv run ruff format ."
+
+[tasks.typecheck]
+run = "uv run ty check ."
+
+[tasks.check]
+depends = ["lint", "typecheck"]
