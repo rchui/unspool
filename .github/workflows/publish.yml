@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/kd
+      url: https://pypi.org/p/unspool
     permissions:
       id-token: write
     steps:
